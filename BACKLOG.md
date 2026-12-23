@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `DOC-1` | `P1` | `Documentation` | Didactical Documentation | Data Sources, Methodology & Attribution Reference (`docs/SOURCES.md`, `README.md`, `CONTRIBUTING.md`) |
 | `DOC-2` | `P2` | `Documentation` | Didactical Documentation | Bilingual User Guides (`docs/GUIDE_EN.md` & `docs/GUIDE_ES.md`) |
 | `DES-1` | `P2` | `Design` | Accessibility / Awesome Design | Editorial HTML Storytelling Theme System & WCAG 2.1 AA Verification |
 | `COH-1` | `P2` | `Cohesion` | Cohesion | Unified Bilingual i18n Registry & Shared Provenance Citation Formatter |
@@ -65,13 +64,6 @@ _No pending tasks._
 ---
 
 ## 📚 Documentation
-
-### `DOC-1` (`P1`) — Data Sources, Methodology & Attribution Reference (`docs/SOURCES.md`, `README.md`, `CONTRIBUTING.md`)
-- **Goal:** Document exactly where every single figure originates so any reader can independently reproduce and audit every table, chart, and conclusion.
-- **Target Components:** `docs/SOURCES.md`, `README.md`, and `CONTRIBUTING.md`.
-- **Acceptance Criteria:**
-  1. `docs/SOURCES.md` catalogs every INE table/series ID (and its `es-ine/mcp` mapping), SEPE Datos del Paro file & CNO-11/CNAE-09 filters, Eurostat dataset code, direct official URL, unit, publication cadence, and statistical caveats (including ICT Specialists vs. IT Sector scope differences).
-  2. `README.md` provides a clear quick-start workflow (`fetch`, `doctor`, `report`), untracked directory layout, and data-source links; `CONTRIBUTING.md` documents Ruff, Pytest, CalVer, Conventional Commits, `src.security`, and `BACKLOG.md` rules.
 
 ### `DOC-2` (`P2`) — Bilingual User Guides (`docs/GUIDE_EN.md` & `docs/GUIDE_ES.md`)
 - **Goal:** Deliver plain-language, didactical bilingual guides covering setup, CLI workflows, and faithful interpretation of Spanish and European IT market metrics.
