@@ -1,0 +1,337 @@
+"""Top-level HTML5 document renderer for the bilingual Spanish IT Market report."""
+
+from __future__ import annotations
+
+from html import escape
+
+from src.curation.curator import CuratedDataset
+from src.domain.models import SourceMetadata
+from src.domain.sources import DataSource, PeriodStatus
+from src.presentation.story.charts import (
+    render_ine_quarterly_line_svg,
+    render_peer_comparison_bar_svg,
+    render_sepe_monthly_svg,
+    render_spain_vs_eu27_line_svg,
+)
+from src.presentation.story.i18n import build_story_i18n
+from src.presentation.story.scripts import render_story_script
+from src.presentation.story.styles import SIM_CSS_STYLES, SIM_FAVICON_DATA_URI
+from src.presentation.views.common import format_source_badge
+from src.version import get_version
+
+
+def _fmt(val: float | None, decimals: int = 1, suffix: str = "") -> str:
+    if val is None:
+        return "—"
+    return f"{val:,.{decimals}f}{suffix}"
+
+
+def _fmt_signed(val: float | None, decimals: int = 2, suffix: str = "") -> str:
+    if val is None:
+        return "—"
+    sign = "+" if val > 0 else ""
+    return f"{sign}{val:.{decimals}f}{suffix}"
+
+
+def _source_citation_html(entry: SourceMetadata | None) -> str:
+    if entry is None:
+        return ""
+    utc_date = entry.retrieved_at.strftime("%Y-%m-%d %H:%M UTC")
+    badge = escape(format_source_badge(entry))
+    url = escape(entry.official_url, quote=True)
+    return (
+        f'<p class="source-line">'
+        f'<span class="mono">{badge}</span> · {escape(utc_date)} · '
+        f'SHA-256 <span class="mono">{escape(entry.sha256[:12])}</span> · '
+        f'<a href="{url}" target="_blank" rel="noopener noreferrer">{url}</a>'
+        f"</p>"
+    )
+
+
+def _find_entry(
+    curated: CuratedDataset,
+    source: DataSource,
+    dataset_prefix: str = "",
+) -> SourceMetadata | None:
+    for entry in curated.manifest.entries:
+        if entry.source is source and entry.dataset_id.startswith(dataset_prefix):
+            return entry
+    return None
+
+
+def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
+    """Render a 100% self-contained bilingual WCAG 2.1 AA single-page HTML report."""
+    active_lang = "es" if lang.lower().startswith("es") else "en"
+    version = get_version()
+    catalog = build_story_i18n(version)
+    ui = catalog[active_lang]
+
+    ict_es = curated.ict_share_spain
+    ict_eu = curated.ict_share_eu27
+    ict_rank = curated.ict_share_ranking
+    ine_q = curated.sector_ine_quarterly
+
+    euro_ict_meta = _find_entry(curated, DataSource.EUROSTAT, "isoc_sks_itspt")
+    euro_sec_meta = _find_entry(curated, DataSource.EUROSTAT, "lfsa_egan2")
+    ine_meta = _find_entry(curated, DataSource.INE)
+    sepe_entries = [e for e in curated.manifest.entries if e.source is DataSource.SEPE]
+
+    es_kpi_val = _fmt(ict_es.latest_value, 1, "%") if ict_es else "—"
+    if ict_es and ict_es.latest_status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE):
+        es_kpi_val += "*"
+    es_kpi_meta = (
+        f"{ict_es.end_year} · YoY: {_fmt_signed(ict_es.yoy_pct, 2, '%')}"
+        if ict_es and ict_es.end_year
+        else "—"
+    )
+    gap_kpi = _fmt_signed(ict_rank.spain_minus_eu27, 2, " pp") if ict_rank else "—"
+    rank_kpi = (
+        f"#{ict_rank.spain_rank} / {ict_rank.total_countries}"
+        if ict_rank and ict_rank.spain_rank
+        else "—"
+    )
+    ine_kpi = _fmt(ine_q.latest_value, 1, "k") if ine_q else "—"
+    if ine_q and ine_q.latest_status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE):
+        ine_kpi += "*"
+    ine_meta_txt = (
+        f"{ine_q.latest_period} · YoY: {_fmt_signed(ine_q.latest_yoy_pct, 2, '%')}"
+        if ine_q and ine_q.latest_period
+        else "—"
+    )
+
+    ch1_svg = (
+        render_spain_vs_eu27_line_svg(
+            ict_es.points,
+            ict_eu.points if ict_eu else (),
+            title=ui["ch1_title"],
+            desc=ui["ch1_note"],
+            unit_suffix="%",
+        )
+        if ict_es and ict_es.points
+        else f'<p class="kpi-meta" data-i18n="no_data">{escape(ui["no_data"])}</p>'
+    )
+
+    ch2_svg = (
+        render_peer_comparison_bar_svg(
+            ict_rank,
+            title=ui["ch2_title"],
+            desc=ui["ch2_note"],
+            unit_suffix="%",
+        )
+        if ict_rank and ict_rank.benchmarks
+        else f'<p class="kpi-meta" data-i18n="no_data">{escape(ui["no_data"])}</p>'
+    )
+
+    peer_rows_html = ""
+    if ict_rank and ict_rank.benchmarks:
+        for row in ict_rank.benchmarks:
+            tr_cls = (
+                ' class="row-es"'
+                if row.geo == "ES"
+                else (' class="row-eu"' if row.geo == "EU27_2020" else "")
+            )
+            flag_txt = row.status.value if row.status else "missing"
+            val_txt = _fmt(row.value, 1, "%")
+            if row.status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE):
+                val_txt += "*"
+            peer_rows_html += (
+                f"<tr{tr_cls}>"
+                f'<td class="mono">{escape(row.geo)}</td>'
+                f'<td class="num">{escape(val_txt)}</td>'
+                f'<td class="num">{escape(_fmt_signed(row.gap_vs_spain, 2, " pp"))}</td>'
+                f'<td class="num">{escape(_fmt_signed(row.gap_vs_eu27, 2, " pp"))}</td>'
+                f'<td class="num">{f"#{row.rank}" if row.rank else "—"}</td>'
+                f"<td>{escape(flag_txt)}</td>"
+                "</tr>"
+            )
+
+    ch3_svg = (
+        render_ine_quarterly_line_svg(
+            ine_q.points,
+            title=ui["ch3_title"],
+            desc=ui["ch3_note"],
+            unit_suffix="k",
+        )
+        if ine_q and ine_q.points
+        else f'<p class="kpi-meta" data-i18n="no_data">{escape(ui["no_data"])}</p>'
+    )
+
+    sepe_summaries = (*curated.sepe_cno_summaries, *curated.sepe_cnae_summaries)
+    if sepe_summaries:
+        sepe_blocks = "".join(
+            f'<h3>{escape(s.indicator_id)}</h3><div class="chart-wrap">'
+            + render_sepe_monthly_svg(
+                s,
+                title=f"SEPE {s.indicator_id}",
+                desc=f"Monthly SEPE observations ({s.unit}).",
+            )
+            + "</div>"
+            for s in sepe_summaries
+        )
+        sepe_sources = "".join(_source_citation_html(entry) for entry in sepe_entries)
+    else:
+        sepe_blocks = f'<p class="kpi-meta" data-i18n="ch4_empty">{escape(ui["ch4_empty"])}</p>'
+        sepe_sources = ""
+
+    prov_rows = "".join(
+        "<tr>"
+        f'<td class="mono">{escape(entry.source.value.upper())}</td>'
+        f'<td class="mono">{escape(entry.dataset_id)}</td>'
+        f'<td class="mono">{escape(entry.taxonomy.value)}</td>'
+        f"<td>{escape(entry.retrieved_at.strftime('%Y-%m-%d %H:%M'))}</td>"
+        f'<td class="mono">{escape(entry.sha256[:16])}</td>'
+        f'<td><a href="{escape(entry.official_url, quote=True)}" '
+        f'target="_blank" rel="noopener noreferrer">{escape(entry.official_url)}</a></td>'
+        "</tr>"
+        for entry in curated.manifest.entries
+    )
+
+    script_js = render_story_script(catalog, active_lang)
+
+    return f"""<!DOCTYPE html>
+<html lang="{active_lang}" data-theme="light" data-font-scale="md">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{escape(ui["hero_title"])}</title>
+  <link rel="icon" type="image/svg+xml" href="{SIM_FAVICON_DATA_URI}">
+  <style>{SIM_CSS_STYLES}</style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-i18n="skip_main">{escape(ui["skip_main"])}</a>
+  <header class="toolbar" role="banner">
+    <div class="toolbar-inner">
+      <div class="brand" data-i18n="brand">{escape(ui["brand"])}</div>
+      <nav class="controls" aria-label="Report display controls">
+        <div class="btn-group" role="group" aria-label="Language">
+          <button type="button" class="btn" id="btn-lang-en">EN</button>
+          <button type="button" class="btn" id="btn-lang-es">ES</button>
+        </div>
+        <div class="btn-group" role="group" aria-label="Theme">
+          <button type="button" class="btn" id="btn-theme-light" data-i18n="btn_light">{escape(ui["btn_light"])}</button>
+          <button type="button" class="btn" id="btn-theme-dark" data-i18n="btn_dark">{escape(ui["btn_dark"])}</button>
+          <button type="button" class="btn" id="btn-theme-hc" data-i18n="btn_hc">{escape(ui["btn_hc"])}</button>
+        </div>
+        <div class="btn-group" role="group" aria-label="Font size">
+          <button type="button" class="btn" id="btn-font-dec" aria-label="Decrease font size">A-</button>
+          <button type="button" class="btn" id="btn-font-inc" aria-label="Increase font size">A+</button>
+        </div>
+        <button type="button" class="btn btn-standalone" id="btn-print" data-i18n="btn_print">{escape(ui["btn_print"])}</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" role="main">
+    <article class="hero">
+      <h1 data-i18n="hero_title">{escape(ui["hero_title"])}</h1>
+      <p data-i18n="hero_subtitle">{escape(ui["hero_subtitle"])}</p>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpi_es_ict">{escape(ui["kpi_es_ict"])}</div>
+          <div class="kpi-value">{escape(es_kpi_val)}</div>
+          <div class="kpi-meta">{escape(es_kpi_meta)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpi_eu_gap">{escape(ui["kpi_eu_gap"])}</div>
+          <div class="kpi-value">{escape(gap_kpi)}</div>
+          <div class="kpi-meta">{escape(f"EU-27: {_fmt(ict_eu.latest_value, 1, '%')}" if ict_eu else "—")}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpi_eu_rank">{escape(ui["kpi_eu_rank"])}</div>
+          <div class="kpi-value">{escape(rank_kpi)}</div>
+          <div class="kpi-meta">{escape(f"Year {ict_rank.year}" if ict_rank and ict_rank.year else "—")}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" data-i18n="kpi_ine_sector">{escape(ui["kpi_ine_sector"])}</div>
+          <div class="kpi-value">{escape(ine_kpi)}</div>
+          <div class="kpi-meta">{escape(ine_meta_txt)}</div>
+        </div>
+      </div>
+    </article>
+
+    <section class="chapter" aria-labelledby="ch1-heading">
+      <div class="chapter-header">
+        <h2 id="ch1-heading" data-i18n="ch1_title">{escape(ui["ch1_title"])}</h2>
+        <span class="badge badge-isco" data-i18n="ch1_badge">{escape(ui["ch1_badge"])}</span>
+      </div>
+      <div class="chart-wrap">{ch1_svg}</div>
+      <div class="legend">
+        <span><i class="legend-swatch" style="background:var(--accent-es)"></i><span data-i18n="legend_es">{escape(ui["legend_es"])}</span></span>
+        <span><i class="legend-swatch" style="background:var(--accent-eu)"></i><span data-i18n="legend_eu">{escape(ui["legend_eu"])}</span></span>
+        <span><i class="legend-swatch legend-hollow"></i><span data-i18n="legend_prov">{escape(ui["legend_prov"])}</span></span>
+      </div>
+      <p class="kpi-meta" data-i18n="ch1_note">{escape(ui["ch1_note"])}</p>
+      {_source_citation_html(euro_ict_meta)}
+    </section>
+
+    <section class="chapter" aria-labelledby="ch2-heading">
+      <div class="chapter-header">
+        <h2 id="ch2-heading" data-i18n="ch2_title">{escape(ui["ch2_title"])}</h2>
+        <span class="badge badge-isco" data-i18n="ch2_badge">{escape(ui["ch2_badge"])}</span>
+      </div>
+      <div class="chart-wrap">{ch2_svg}</div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th data-i18n="col_geo">{escape(ui["col_geo"])}</th>
+            <th class="num" data-i18n="col_value">{escape(ui["col_value"])}</th>
+            <th class="num" data-i18n="col_gap_es">{escape(ui["col_gap_es"])}</th>
+            <th class="num" data-i18n="col_gap_eu">{escape(ui["col_gap_eu"])}</th>
+            <th class="num" data-i18n="col_rank">{escape(ui["col_rank"])}</th>
+            <th data-i18n="col_status">{escape(ui["col_status"])}</th>
+          </tr>
+        </thead>
+        <tbody>{peer_rows_html}</tbody>
+      </table>
+      <p class="kpi-meta" data-i18n="ch2_note">{escape(ui["ch2_note"])}</p>
+      {_source_citation_html(euro_ict_meta)}
+    </section>
+
+    <section class="chapter" aria-labelledby="ch3-heading">
+      <div class="chapter-header">
+        <h2 id="ch3-heading" data-i18n="ch3_title">{escape(ui["ch3_title"])}</h2>
+        <span class="badge badge-nace" data-i18n="ch3_badge">{escape(ui["ch3_badge"])}</span>
+      </div>
+      <div class="chart-wrap">{ch3_svg}</div>
+      <p class="kpi-meta" data-i18n="ch3_note">{escape(ui["ch3_note"])}</p>
+      {_source_citation_html(ine_meta)}
+      {_source_citation_html(euro_sec_meta)}
+    </section>
+
+    <section class="chapter" aria-labelledby="ch4-heading">
+      <div class="chapter-header">
+        <h2 id="ch4-heading" data-i18n="ch4_title">{escape(ui["ch4_title"])}</h2>
+        <span class="badge badge-isco" data-i18n="ch4_badge">{escape(ui["ch4_badge"])}</span>
+      </div>
+      {sepe_blocks}
+      {sepe_sources}
+    </section>
+
+    <section class="chapter" aria-labelledby="ch5-heading">
+      <div class="chapter-header">
+        <h2 id="ch5-heading" data-i18n="ch5_title">{escape(ui["ch5_title"])}</h2>
+      </div>
+      <p data-i18n="ch5_intro">{escape(ui["ch5_intro"])}</p>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th data-i18n="col_source">{escape(ui["col_source"])}</th>
+            <th data-i18n="col_dataset">{escape(ui["col_dataset"])}</th>
+            <th data-i18n="col_taxonomy">{escape(ui["col_taxonomy"])}</th>
+            <th data-i18n="col_date">{escape(ui["col_date"])}</th>
+            <th data-i18n="col_sha">{escape(ui["col_sha"])}</th>
+            <th data-i18n="col_link">{escape(ui["col_link"])}</th>
+          </tr>
+        </thead>
+        <tbody>{prov_rows}</tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer role="contentinfo">
+    <p data-i18n="footer_text">{escape(ui["footer_text"])}</p>
+  </footer>
+  <script>{script_js}</script>
+</body>
+</html>
+"""

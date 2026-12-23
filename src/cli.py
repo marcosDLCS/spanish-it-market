@@ -421,11 +421,54 @@ def _render_doctor_report(report: object, lang: str) -> None:
 
 
 @app.command("report")
-def report_cmd() -> None:
+def report_cmd(
+    lang: str | None = typer.Option(
+        None,
+        "--lang",
+        "-l",
+        help="Override report language ('en' or 'es').",
+    ),
+    output_dir: Path | None = typer.Option(
+        None,
+        "--output-dir",
+        "-o",
+        help="Directory where the standalone HTML report is saved.",
+    ),
+    no_html: bool = typer.Option(
+        False,
+        "--no-html",
+        help="Render the 80-column Rich console summary only without exporting HTML.",
+    ),
+    years: int | None = typer.Option(
+        None,
+        "--years",
+        "-y",
+        help="Override rolling window length in years.",
+    ),
+) -> None:
     """Render 80-column console summary and export single-page HTML report."""
+    from src.presentation.views.report_view import render_console_report
+    from src.services.report_service import ReportService
+
     with _cli_error_boundary():
         cfg = load_config()
-        get_console().print(f"[warning]{t('status.pending_report', cfg.language)}[/warning]")
+        active_lang = normalize_language_code(lang) if lang else cfg.language
+        window_years = validate_window_years(years) if years is not None else cfg.window_years
+        target_out = output_dir if output_dir is not None else Path(cfg.output_dir)
+
+        result = ReportService().generate(
+            Path(cfg.input_dir),
+            Path(cfg.curated_dir),
+            target_out,
+            window_years=window_years,
+            lang=active_lang,
+            export_html=not no_html,
+        )
+        render_console_report(result.curated, lang=active_lang)
+        if result.html_path is not None:
+            get_console().print(
+                f"[success]{t('report.html_exported', active_lang, path=result.html_path)}[/success]"
+            )
 
 
 def main() -> None:

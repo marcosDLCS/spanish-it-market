@@ -84,6 +84,7 @@ STRUCTURED_TRANSLATIONS: dict[str, dict[str, dict[str, str]]] = {
         },
         "report": {
             "summary_title": "SPANISH IT MARKET REPORT",
+            "html_exported": "HTML report exported: {path}",
         },
     },
     "es": {
@@ -151,6 +152,7 @@ STRUCTURED_TRANSLATIONS: dict[str, dict[str, dict[str, str]]] = {
         },
         "report": {
             "summary_title": "INFORME MERCADO TI ESPAÑOL",
+            "html_exported": "Informe HTML exportado: {path}",
         },
     },
 }

@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `FEAT-2` | `P1` | `Features` | Awesome / Differential Design | 80-Column Rich Console Summary & Self-Contained Single-Page HTML Report (`sim report`) |
 | `DOC-1` | `P1` | `Documentation` | Didactical Documentation | Data Sources, Methodology & Attribution Reference (`docs/SOURCES.md`, `README.md`, `CONTRIBUTING.md`) |
 | `DOC-2` | `P2` | `Documentation` | Didactical Documentation | Bilingual User Guides (`docs/GUIDE_EN.md` & `docs/GUIDE_ES.md`) |
 | `DES-1` | `P2` | `Design` | Accessibility / Awesome Design | Editorial HTML Storytelling Theme System & WCAG 2.1 AA Verification |
@@ -38,13 +37,7 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 ## 🚀 Features
 
-### `FEAT-2` (`P1`) — 80-Column Rich Console Summary & Self-Contained Single-Page HTML Report (`sim report`)
-- **Goal:** Deliver both a crisp terminal briefing and a publication-grade, single-page interactive HTML report where every metric and conclusion is visibly backed by its official source.
-- **Target Components:** `src/presentation/console.py`, `src/presentation/views/`, `src/presentation/html_report.py`, `src/presentation/story/`, `src/services/report_service.py`, and `tests/`.
-- **Acceptance Criteria:**
-  1. Renders `NO_COLOR`-safe, 80-column Rich console tables (`no_wrap=True` on numeric/percentage/code columns) summarizing 5-year Spanish IT evolution, registered unemployment/hiring trends, and European benchmarks.
-  2. Exports a 100% self-contained bilingual (EN/ES) single-page HTML report to `.output/` using native inline SVG charts (hollow markers denoting provisional/incomplete periods).
-  3. Every chart, table, and key takeaway displays its exact dataset/table code, retrieval period, and clickable official source URL from `.input/manifest.json`.
+_No pending tasks._
 
 ---
 
