@@ -1,0 +1,27 @@
+[
+  {
+    "COD": "EPA79281J_ABS",
+    "Nombre": "Total Nacional. Ambos sexos. Información y comunicaciones (Sección J). Valores absolutos.",
+    "Data": [
+      {"Anyo": 2021, "FK_Periodo": 19, "T3_Periodo": "T1", "Valor": 620.4, "FK_TipoDato": 1},
+      {"Anyo": 2021, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 645.8, "FK_TipoDato": 1},
+      {"Anyo": 2022, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 689.2, "FK_TipoDato": 1},
+      {"Anyo": 2023, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 728.5, "FK_TipoDato": 1},
+      {"Anyo": 2024, "FK_Periodo": 19, "T3_Periodo": "T1", "Valor": 741.0, "FK_TipoDato": 1},
+      {"Anyo": 2024, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 756.3, "FK_TipoDato": 1},
+      {"Anyo": 2025, "FK_Periodo": 19, "T3_Periodo": "T1", "Valor": 771.9, "FK_TipoDato": 2},
+      {"Anyo": 2025, "FK_Periodo": 20, "T3_Periodo": "T2", "Valor": null, "Secreto": true}
+    ]
+  },
+  {
+    "COD": "EPA79281J_PCT",
+    "Nombre": "Total Nacional. Ambos sexos. Información y comunicaciones (Sección J). Porcentaje.",
+    "Data": [
+      {"Anyo": 2021, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 3.2, "FK_TipoDato": 1},
+      {"Anyo": 2022, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 3.3, "FK_TipoDato": 1},
+      {"Anyo": 2023, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 3.4, "FK_TipoDato": 1},
+      {"Anyo": 2024, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 3.5, "FK_TipoDato": 1},
+      {"Anyo": 2025, "FK_Periodo": 19, "T3_Periodo": "T1", "Valor": 3.6, "T3_TipoDato": "Provisional"}
+    ]
+  }
+]

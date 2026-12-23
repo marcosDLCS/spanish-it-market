@@ -27,7 +27,8 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `SIMP-1` | `P2` | `Simplicity` | Simplicity / Performance | Deterministic Offline Schema Fixtures & Zero-Bloat Dependency Audit |
+
+_No pending tasks._
 
 ---
 
@@ -63,12 +64,7 @@ _No pending tasks._
 
 ## 🧹 Simplicity
 
-### `SIMP-1` (`P2`) — Deterministic Offline Schema Fixtures & Zero-Bloat Dependency Audit
-- **Goal:** Keep the test suite blazingly fast and fully offline while preventing dependency creep and frontend asset bloat.
-- **Target Components:** `tests/conftest.py`, `tests/fixtures/`, and `pyproject.toml`.
-- **Acceptance Criteria:**
-  1. Minimal, schema-faithful fixtures for INE, SEPE, and Eurostat power deterministic end-to-end tests (`fetch` → `doctor` → `report`) completing in under 3 seconds with zero network access.
-  2. `pyproject.toml` remains the single source of lean dependencies with zero external JS/CSS charting frameworks or redundant requirement files.
+_No pending tasks._
 
 ---
 
