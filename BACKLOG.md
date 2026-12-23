@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `SEC-1` | `P1` | `Security` | Data Truth & Provenance / Security | Repository Hygiene, Secret Scanner & Official HTTPS Allowlist (`src/security.py`) |
 | `FEAT-1` | `P1` | `Features` | Data Truth & Provenance | Data Integrity Auditor (`sim doctor`) & Curation Engine |
 | `FEAT-2` | `P1` | `Features` | Awesome / Differential Design | 80-Column Rich Console Summary & Self-Contained Single-Page HTML Report (`sim report`) |
 | `DOC-1` | `P1` | `Documentation` | Didactical Documentation | Data Sources, Methodology & Attribution Reference (`docs/SOURCES.md`, `README.md`, `CONTRIBUTING.md`) |
@@ -77,13 +76,7 @@ _No pending tasks._
 
 ## 🛡️ Security
 
-### `SEC-1` (`P1`) — Repository Hygiene, Secret Scanner & Official HTTPS Allowlist (`src/security.py`)
-- **Goal:** Prevent accidental leakage of local paths, secrets, or downloaded raw datasets and guarantee ingestion only contacts verified official government/EU HTTPS hosts.
-- **Target Components:** `src/security.py`, `.pre-commit-config.yaml`, `src/ingestion/`, and `tests/test_security.py`.
-- **Acceptance Criteria:**
-  1. `src/security.py` supports `--staged` and `--history` scans flagging leaked secrets, hardcoded local filesystem paths, and any tracked files under `.input/`, `.curated/`, or `.output/`.
-  2. Pre-commit hook wires `src.security --staged` alongside Ruff checks.
-  3. Ingestion clients enforce an HTTPS-only allowlist of official INE, SEPE, and Eurostat hostnames with explicit timeouts and bounded retries, covered by unit tests.
+_No pending tasks._
 
 ---
 
