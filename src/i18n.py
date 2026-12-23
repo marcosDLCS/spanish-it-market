@@ -71,6 +71,16 @@ STRUCTURED_TRANSLATIONS: dict[str, dict[str, dict[str, str]]] = {
         },
         "doctor": {
             "summary_title": "DATA INTEGRITY AUDIT",
+            "col_source": "Source",
+            "col_dataset": "Dataset",
+            "col_sha": "SHA",
+            "col_schema": "Schema",
+            "col_age": "Age",
+            "col_flags": "Prov/Inc",
+            "col_status": "Status",
+            "missing_sources": "Missing official source(s): {sources}",
+            "all_ok": "All snapshots passed integrity and schema verification.",
+            "failed": "Integrity audit failed. Fix reported errors or re-run 'sim fetch'.",
         },
         "report": {
             "summary_title": "SPANISH IT MARKET REPORT",
@@ -128,6 +138,16 @@ STRUCTURED_TRANSLATIONS: dict[str, dict[str, dict[str, str]]] = {
         },
         "doctor": {
             "summary_title": "AUDITORÍA DE INTEGRIDAD DE DATOS",
+            "col_source": "Fuente",
+            "col_dataset": "Conjunto",
+            "col_sha": "SHA",
+            "col_schema": "Esquema",
+            "col_age": "Edad",
+            "col_flags": "Prov/Inc",
+            "col_status": "Estado",
+            "missing_sources": "Fuente(s) oficial(es) ausente(s): {sources}",
+            "all_ok": "Todos los archivos superaron las verificaciones de integridad y esquema.",
+            "failed": "La auditoría falló. Corrija los errores o ejecute 'sim fetch'.",
         },
         "report": {
             "summary_title": "INFORME MERCADO TI ESPAÑOL",

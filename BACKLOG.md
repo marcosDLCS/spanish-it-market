@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `FEAT-1` | `P1` | `Features` | Data Truth & Provenance | Data Integrity Auditor (`sim doctor`) & Curation Engine |
 | `FEAT-2` | `P1` | `Features` | Awesome / Differential Design | 80-Column Rich Console Summary & Self-Contained Single-Page HTML Report (`sim report`) |
 | `DOC-1` | `P1` | `Documentation` | Didactical Documentation | Data Sources, Methodology & Attribution Reference (`docs/SOURCES.md`, `README.md`, `CONTRIBUTING.md`) |
 | `DOC-2` | `P2` | `Documentation` | Didactical Documentation | Bilingual User Guides (`docs/GUIDE_EN.md` & `docs/GUIDE_ES.md`) |
@@ -38,14 +37,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 ---
 
 ## 🚀 Features
-
-### `FEAT-1` (`P1`) — Data Integrity Auditor (`sim doctor`) & Curation Engine
-- **Goal:** Verify downloaded raw snapshots and compute auditable 5-year IT labour-market metrics without ever distorting source figures or mixing incompatible statistical taxonomies.
-- **Target Components:** `src/ingestion/doctor.py`, `src/curation/curator.py`, `src/curation/metrics.py`, `src/services/doctor_service.py`, and `tests/`.
-- **Acceptance Criteria:**
-  1. `sim doctor` validates `.input/manifest.json` SHA-256 digests, schema integrity, snapshot staleness, and provisional/incomplete periods, surfacing actionable diagnostics in 80-column Rich output.
-  2. Curation outputs in `.curated/` compute 5-year evolution anchored to each source's latest published period, YoY `%` deltas (strictly excluding incomplete/provisional periods), CAGR, Spain vs. `EU27_2020` gap, curated peer comparisons (`DE`, `FR`, `IT`, `NL`, `PL`, `IE`, `SE`, `PT`), and Spain's exact EU-27 ranking.
-  3. ICT Specialists across all industries (`ict_specialists_isco` / CNO-11) and IT Sector metrics (`it_sector_nace_j62` / Section J & CNAE 62–63) remain strictly separated in both data models and derived series.
 
 ### `FEAT-2` (`P1`) — 80-Column Rich Console Summary & Self-Contained Single-Page HTML Report (`sim report`)
 - **Goal:** Deliver both a crisp terminal briefing and a publication-grade, single-page interactive HTML report where every metric and conclusion is visibly backed by its official source.

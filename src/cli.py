@@ -343,11 +343,81 @@ def _render_fetch_summary(summary: object, lang: str) -> None:
 
 
 @app.command("doctor")
-def doctor_cmd() -> None:
+def doctor_cmd(
+    stale_days: int = typer.Option(
+        35,
+        "--stale-days",
+        help="Flag snapshots older than this many days as stale.",
+    ),
+    lang: str | None = typer.Option(
+        None,
+        "--lang",
+        "-l",
+        help="Override display language ('en' or 'es').",
+    ),
+) -> None:
     """Audit .input/ manifests, checksums, schemas, and period completeness."""
+    from src.services.doctor_service import DoctorService
+
     with _cli_error_boundary():
         cfg = load_config()
-        get_console().print(f"[warning]{t('status.pending_doctor', cfg.language)}[/warning]")
+        active_lang = normalize_language_code(lang) if lang else cfg.language
+        report = DoctorService().run(
+            Path(cfg.input_dir),
+            stale_after_days=stale_days,
+            window_years=cfg.window_years,
+        )
+        _render_doctor_report(report, active_lang)
+        if report.has_errors:
+            raise typer.Exit(code=1)
+
+
+def _render_doctor_report(report: object, lang: str) -> None:
+    """Render an 80-column Rich audit table and actionable diagnostic lines."""
+    from src.ingestion.doctor import AuditSeverity, DoctorReport
+
+    assert isinstance(report, DoctorReport)
+    con = get_console()
+    if not report.manifest_valid:
+        con.print(f"[danger]{report.manifest_error}[/danger]")
+        return
+
+    box_style = box.ASCII if is_plain_mode() else box.ROUNDED
+    table = Table(title=t("doctor.summary_title", lang), box=box_style, width=80)
+    table.add_column(t("doctor.col_source", lang), style="code", no_wrap=True, width=9)
+    table.add_column(t("doctor.col_dataset", lang), no_wrap=True, width=18)
+    table.add_column(t("doctor.col_sha", lang), no_wrap=True, width=5)
+    table.add_column(t("doctor.col_schema", lang), no_wrap=True, width=7)
+    table.add_column(t("doctor.col_age", lang), justify="right", no_wrap=True, width=6)
+    table.add_column(t("doctor.col_flags", lang), justify="right", no_wrap=True, width=9)
+    table.add_column(t("doctor.col_status", lang), no_wrap=True, width=7)
+
+    for item in report.results:
+        status_text = item.severity.value.upper()
+        table.add_row(
+            item.source.value,
+            item.dataset_id[:18],
+            "OK" if item.sha_ok else "FAIL",
+            "OK" if item.schema_ok else "FAIL",
+            f"{item.age_days:.0f}d",
+            f"{item.provisional_points}/{item.incomplete_points}",
+            status_text,
+        )
+    con.print(table)
+
+    for item in report.results:
+        for msg in item.messages:
+            style = "danger" if item.severity is AuditSeverity.ERROR else "warning"
+            con.print(f"[{style}]- {item.source.value}:{item.dataset_id}: {msg}[/{style}]")
+
+    if report.missing_sources:
+        missing_str = ", ".join(src.value for src in report.missing_sources)
+        con.print(f"[warning]{t('doctor.missing_sources', lang, sources=missing_str)}[/warning]")
+
+    if report.has_errors:
+        con.print(f"[danger]{t('doctor.failed', lang)}[/danger]")
+    elif not report.has_warnings:
+        con.print(f"[success]{t('doctor.all_ok', lang)}[/success]")
 
 
 @app.command("report")
