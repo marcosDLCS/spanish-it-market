@@ -111,6 +111,38 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         else f'<p class="kpi-meta" data-i18n="no_data">{escape(ui["no_data"])}</p>'
     )
 
+    ch1_details_html = ""
+    if ict_es and ict_es.points:
+        es_by_p = {p.period: p for p in ict_es.points}
+        eu_by_p = {p.period: p for p in (ict_eu.points if ict_eu else ())}
+        ch1_rows = ""
+        for period in sorted(set(es_by_p) | set(eu_by_p)):
+            pe = es_by_p.get(period)
+            pu = eu_by_p.get(period)
+            es_txt = _fmt(pe.value, 1, "%") if pe else "—"
+            if pe and pe.status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE):
+                es_txt += "*"
+            eu_txt = _fmt(pu.value, 1, "%") if pu else "—"
+            if pu and pu.status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE):
+                eu_txt += "*"
+            status_txt = pe.status.value if pe else (pu.status.value if pu else "missing")
+            ch1_rows += (
+                f'<tr><td class="mono">{escape(period)}</td>'
+                f'<td class="num">{escape(es_txt)}</td>'
+                f'<td class="num">{escape(eu_txt)}</td>'
+                f"<td>{escape(status_txt)}</td></tr>"
+            )
+        ch1_details_html = (
+            f'<details class="data-details">'
+            f'<summary data-i18n="details_ch1">{escape(ui["details_ch1"])}</summary>'
+            f'<table class="data-table"><thead><tr>'
+            f'<th data-i18n="col_period">{escape(ui["col_period"])}</th>'
+            f'<th class="num" data-i18n="col_es_val">{escape(ui["col_es_val"])}</th>'
+            f'<th class="num" data-i18n="col_eu_val">{escape(ui["col_eu_val"])}</th>'
+            f'<th data-i18n="col_status">{escape(ui["col_status"])}</th>'
+            f"</tr></thead><tbody>{ch1_rows}</tbody></table></details>"
+        )
+
     ch2_svg = (
         render_peer_comparison_bar_svg(
             ict_rank,
@@ -155,6 +187,26 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         if ine_q and ine_q.points
         else f'<p class="kpi-meta" data-i18n="no_data">{escape(ui["no_data"])}</p>'
     )
+
+    ch3_details_html = ""
+    if ine_q and ine_q.points:
+        ch3_rows = "".join(
+            f'<tr><td class="mono">{escape(pt.period)}</td>'
+            f'<td class="num">{escape(_fmt(pt.value, 1) + ("*" if pt.status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE) else ""))}</td>'
+            f'<td class="mono">{escape(pt.unit)}</td>'
+            f"<td>{escape(pt.status.value)}</td></tr>"
+            for pt in ine_q.points
+        )
+        ch3_details_html = (
+            f'<details class="data-details">'
+            f'<summary data-i18n="details_ch3">{escape(ui["details_ch3"])}</summary>'
+            f'<table class="data-table"><thead><tr>'
+            f'<th data-i18n="col_period">{escape(ui["col_period"])}</th>'
+            f'<th class="num" data-i18n="col_value">{escape(ui["col_value"])}</th>'
+            f'<th data-i18n="col_unit">{escape(ui["col_unit"])}</th>'
+            f'<th data-i18n="col_status">{escape(ui["col_status"])}</th>'
+            f"</tr></thead><tbody>{ch3_rows}</tbody></table></details>"
+        )
 
     sepe_summaries = (*curated.sepe_cno_summaries, *curated.sepe_cnae_summaries)
     if sepe_summaries:
@@ -204,13 +256,13 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
       <div class="brand" data-i18n="brand">{escape(ui["brand"])}</div>
       <nav class="controls" aria-label="Report display controls">
         <div class="btn-group" role="group" aria-label="Language">
-          <button type="button" class="btn" id="btn-lang-en">EN</button>
-          <button type="button" class="btn" id="btn-lang-es">ES</button>
+          <button type="button" class="btn" id="btn-lang-en" aria-pressed="{"true" if active_lang == "en" else "false"}">EN</button>
+          <button type="button" class="btn" id="btn-lang-es" aria-pressed="{"true" if active_lang == "es" else "false"}">ES</button>
         </div>
         <div class="btn-group" role="group" aria-label="Theme">
-          <button type="button" class="btn" id="btn-theme-light" data-i18n="btn_light">{escape(ui["btn_light"])}</button>
-          <button type="button" class="btn" id="btn-theme-dark" data-i18n="btn_dark">{escape(ui["btn_dark"])}</button>
-          <button type="button" class="btn" id="btn-theme-hc" data-i18n="btn_hc">{escape(ui["btn_hc"])}</button>
+          <button type="button" class="btn" id="btn-theme-light" aria-pressed="true" data-i18n="btn_light">{escape(ui["btn_light"])}</button>
+          <button type="button" class="btn" id="btn-theme-dark" aria-pressed="false" data-i18n="btn_dark">{escape(ui["btn_dark"])}</button>
+          <button type="button" class="btn" id="btn-theme-hc" aria-pressed="false" data-i18n="btn_hc">{escape(ui["btn_hc"])}</button>
         </div>
         <div class="btn-group" role="group" aria-label="Font size">
           <button type="button" class="btn" id="btn-font-dec" aria-label="Decrease font size">A-</button>
@@ -221,7 +273,15 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
     </div>
   </header>
 
+  <div id="a11y-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <main id="main-content" role="main">
+    <nav class="chapter-nav" aria-label="Report chapters">
+      <a class="nav-pill" href="#ch1-heading" data-i18n="nav_ch1">{escape(ui["nav_ch1"])}</a>
+      <a class="nav-pill" href="#ch2-heading" data-i18n="nav_ch2">{escape(ui["nav_ch2"])}</a>
+      <a class="nav-pill" href="#ch3-heading" data-i18n="nav_ch3">{escape(ui["nav_ch3"])}</a>
+      <a class="nav-pill" href="#ch4-heading" data-i18n="nav_ch4">{escape(ui["nav_ch4"])}</a>
+      <a class="nav-pill" href="#ch5-heading" data-i18n="nav_ch5">{escape(ui["nav_ch5"])}</a>
+    </nav>
     <article class="hero">
       <h1 data-i18n="hero_title">{escape(ui["hero_title"])}</h1>
       <p data-i18n="hero_subtitle">{escape(ui["hero_subtitle"])}</p>
@@ -261,6 +321,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         <span><i class="legend-swatch legend-hollow"></i><span data-i18n="legend_prov">{escape(ui["legend_prov"])}</span></span>
       </div>
       <p class="kpi-meta" data-i18n="ch1_note">{escape(ui["ch1_note"])}</p>
+      {ch1_details_html}
       {_source_citation_html(euro_ict_meta)}
     </section>
 
@@ -294,6 +355,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
       </div>
       <div class="chart-wrap">{ch3_svg}</div>
       <p class="kpi-meta" data-i18n="ch3_note">{escape(ui["ch3_note"])}</p>
+      {ch3_details_html}
       {_source_citation_html(ine_meta)}
       {_source_citation_html(euro_sec_meta)}
     </section>

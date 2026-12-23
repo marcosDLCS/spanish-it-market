@@ -18,7 +18,12 @@ SIM_SCRIPT_TEMPLATE: Final[str] = """
   let currentLang = __INIT_LANG__;
   let fontIdx = 1;
 
-  function applyLang(lang) {
+  function announce(msg) {
+    const region = document.getElementById('a11y-live');
+    if (region) region.textContent = msg;
+  }
+
+  function applyLang(lang, shouldAnnounce) {
     currentLang = I18N[lang] ? lang : 'en';
     document.documentElement.lang = currentLang;
     const dict = I18N[currentLang];
@@ -26,33 +31,49 @@ SIM_SCRIPT_TEMPLATE: Final[str] = """
       const key = el.getAttribute('data-i18n');
       if (dict[key] !== undefined) el.textContent = dict[key];
     });
-    document.getElementById('btn-lang-en').classList.toggle('active', currentLang === 'en');
-    document.getElementById('btn-lang-es').classList.toggle('active', currentLang === 'es');
+    const btnEn = document.getElementById('btn-lang-en');
+    const btnEs = document.getElementById('btn-lang-es');
+    btnEn.classList.toggle('active', currentLang === 'en');
+    btnEs.classList.toggle('active', currentLang === 'es');
+    btnEn.setAttribute('aria-pressed', String(currentLang === 'en'));
+    btnEs.setAttribute('aria-pressed', String(currentLang === 'es'));
+    if (shouldAnnounce && dict.announce_lang) announce(dict.announce_lang);
   }
 
-  function applyTheme(theme) {
+  function applyTheme(theme, shouldAnnounce) {
     document.documentElement.setAttribute('data-theme', theme);
-    document.getElementById('btn-theme-light').classList.toggle('active', theme === 'light');
-    document.getElementById('btn-theme-dark').classList.toggle('active', theme === 'dark');
-    document.getElementById('btn-theme-hc').classList.toggle('active', theme === 'high-contrast');
+    const map = { light: 'btn-theme-light', dark: 'btn-theme-dark', 'high-contrast': 'btn-theme-hc' };
+    Object.keys(map).forEach(key => {
+      const btn = document.getElementById(map[key]);
+      const active = key === theme;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    const dict = I18N[currentLang] || I18N.en;
+    if (shouldAnnounce && dict.announce_theme) {
+      announce(dict.announce_theme.replace('{theme}', theme));
+    }
   }
 
   function applyFont(delta) {
     fontIdx = Math.max(0, Math.min(FONT_SCALES.length - 1, fontIdx + delta));
-    document.documentElement.setAttribute('data-font-scale', FONT_SCALES[fontIdx]);
+    const scale = FONT_SCALES[fontIdx];
+    document.documentElement.setAttribute('data-font-scale', scale);
+    const dict = I18N[currentLang] || I18N.en;
+    if (dict.announce_font) announce(dict.announce_font.replace('{scale}', scale));
   }
 
-  document.getElementById('btn-lang-en').addEventListener('click', () => applyLang('en'));
-  document.getElementById('btn-lang-es').addEventListener('click', () => applyLang('es'));
-  document.getElementById('btn-theme-light').addEventListener('click', () => applyTheme('light'));
-  document.getElementById('btn-theme-dark').addEventListener('click', () => applyTheme('dark'));
-  document.getElementById('btn-theme-hc').addEventListener('click', () => applyTheme('high-contrast'));
+  document.getElementById('btn-lang-en').addEventListener('click', () => applyLang('en', true));
+  document.getElementById('btn-lang-es').addEventListener('click', () => applyLang('es', true));
+  document.getElementById('btn-theme-light').addEventListener('click', () => applyTheme('light', true));
+  document.getElementById('btn-theme-dark').addEventListener('click', () => applyTheme('dark', true));
+  document.getElementById('btn-theme-hc').addEventListener('click', () => applyTheme('high-contrast', true));
   document.getElementById('btn-font-dec').addEventListener('click', () => applyFont(-1));
   document.getElementById('btn-font-inc').addEventListener('click', () => applyFont(1));
   document.getElementById('btn-print').addEventListener('click', () => window.print());
 
-  applyLang(currentLang);
-  applyTheme('light');
+  applyLang(currentLang, false);
+  applyTheme('light', false);
   document.documentElement.setAttribute('data-font-scale', FONT_SCALES[fontIdx]);
 })();
 """

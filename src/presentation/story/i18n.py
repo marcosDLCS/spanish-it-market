@@ -68,6 +68,20 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
             "legend_eu": "EU-27 (EU27_2020)",
             "legend_prov": "Provisional / Incomplete",
             "no_data": "No data available for this indicator in the current .input/ snapshot.",
+            "nav_ch1": "1. ICT Specialists",
+            "nav_ch2": "2. EU Benchmark",
+            "nav_ch3": "3. IT Sector",
+            "nav_ch4": "4. SEPE",
+            "nav_ch5": "5. Provenance",
+            "details_ch1": "View underlying 5-year Spain vs. EU-27 data table",
+            "details_ch3": "View underlying INE EPA quarterly data table",
+            "col_period": "Period",
+            "col_es_val": "Spain (ES)",
+            "col_eu_val": "EU-27",
+            "col_unit": "Unit",
+            "announce_lang": "Report language switched to English.",
+            "announce_theme": "Display theme updated to {theme}.",
+            "announce_font": "Font scale set to {scale}.",
             "footer_text": (
                 f"Generated offline by Spanish IT Market (sim v{version}) with zero external "
                 "CDN dependencies."
@@ -135,6 +149,20 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
             "legend_eu": "UE-27 (EU27_2020)",
             "legend_prov": "Provisional / Incompleto",
             "no_data": "No hay datos disponibles para este indicador en .input/.",
+            "nav_ch1": "1. Especialistas TIC",
+            "nav_ch2": "2. Comparativa UE",
+            "nav_ch3": "3. Sector TI",
+            "nav_ch4": "4. SEPE",
+            "nav_ch5": "5. Procedencia",
+            "details_ch1": "Ver tabla de datos España vs. UE-27 (5 años)",
+            "details_ch3": "Ver tabla de datos trimestrales INE EPA",
+            "col_period": "Periodo",
+            "col_es_val": "España (ES)",
+            "col_eu_val": "UE-27",
+            "col_unit": "Unidad",
+            "announce_lang": "Idioma del informe cambiado a español.",
+            "announce_theme": "Tema visual actualizado a {theme}.",
+            "announce_font": "Escala de fuente ajustada a {scale}.",
             "footer_text": (
                 f"Generado sin conexión por Mercado TI Español (sim v{version}) sin dependencias "
                 "externas de CDN."

@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `DES-1` | `P2` | `Design` | Accessibility / Awesome Design | Editorial HTML Storytelling Theme System & WCAG 2.1 AA Verification |
 | `COH-1` | `P2` | `Cohesion` | Cohesion | Unified Bilingual i18n Registry & Shared Provenance Citation Formatter |
 | `SIMP-1` | `P2` | `Simplicity` | Simplicity / Performance | Deterministic Offline Schema Fixtures & Zero-Bloat Dependency Audit |
 
@@ -81,9 +80,4 @@ _No pending tasks._
 
 ## 🎨 Design
 
-### `DES-1` (`P2`) — Editorial HTML Storytelling Theme System & WCAG 2.1 AA Verification
-- **Goal:** Craft an accessible, self-contained, editorial-quality single-page HTML report modeled on `electricity-share-distributor`'s visual standards.
-- **Target Components:** `src/presentation/story/styles.py`, `src/presentation/story/charts.py`, `src/presentation/story/renderer.py`, `src/presentation/story/scripts.py`, and `tests/test_html_report.py`.
-- **Acceptance Criteria:**
-  1. Includes a bespoke inline SVG favicon, Light / Dark / High-Contrast theme switcher, font-scale switcher (`sm`/`md`/`lg`/`xl`), `@media print` pagination styles, ARIA landmarks, `<title>`/`<desc>` labels on every SVG chart, and `prefers-reduced-motion` support.
-  2. Automated HTML tests verify zero external CDN scripts, stylesheets, or font URLs so the report renders cleanly offline forever.
+_No pending tasks._

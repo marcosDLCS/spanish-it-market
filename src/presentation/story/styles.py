@@ -102,7 +102,52 @@ body {
   z-index: 1000;
 }
 .skip-link:focus { left: 0.5rem; top: 0.5rem; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 :focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
+
+.chapter-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0 0 1.25rem;
+}
+.nav-pill {
+  display: inline-block;
+  text-decoration: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.3rem 0.72rem;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--text-main);
+  border: 1px solid var(--border-strong);
+}
+.nav-pill:hover { border-color: var(--accent-es); color: var(--accent-es); }
+
+.data-details {
+  margin-top: 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 0.45rem 0.75rem;
+  background: var(--bg-subtle);
+}
+.data-details summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+.data-details[open] summary { margin-bottom: 0.45rem; }
 
 .toolbar {
   position: sticky;
@@ -272,7 +317,7 @@ footer {
   * { transition: none !important; animation: none !important; }
 }
 @media print {
-  .toolbar, .skip-link { display: none !important; }
+  .toolbar, .skip-link, .chapter-nav { display: none !important; }
   body { background: #fff; color: #000; }
   section.chapter, .hero { break-inside: avoid; box-shadow: none; border: 1px solid #94a3b8; }
 }
