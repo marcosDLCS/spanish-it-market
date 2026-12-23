@@ -1,0 +1,142 @@
+# 📘 User Guide — Spanish IT Market (`sim`)
+
+Practical, plain-language guide to installing **Spanish IT Market (`sim`)**, collecting official statistical snapshots, verifying provenance checksums, and interpreting Spanish vs. European IT labour-market indicators truthfully.
+
+> **Spanish version:** [docs/GUIDE_ES.md](GUIDE_ES.md) · **Data catalog:** [docs/SOURCES.md](SOURCES.md)
+
+---
+
+## 1. Overview & Data-Truth Principles
+
+`sim` analyzes the **last 5 years of IT labour-market evolution in Spain compared against Europe** using exclusively unaltered official public data from:
+
+- **INE** (*Instituto Nacional de Estadística*) — Quarterly Labour Force Survey (EPA), Section J / CNAE `62–63`.
+- **SEPE** (*Servicio Público de Empleo Estatal*) — Monthly *Datos del Paro* (registered unemployment & contracts).
+- **Eurostat** — Annual EU-wide ICT specialists (`isoc_sks_itspt`) and NACE Rev.2 Section J employment (`lfsa_egan2`).
+
+Every metric, chart point, table cell, and conclusion in CLI and HTML outputs adheres to three rules:
+1. **Zero fabrication or imputation:** Missing or secret values remain `null` / `—`.
+2. **Immutable raw snapshots:** Original downloads stay untouched inside `.input/<source>/` and are hashed into `.input/manifest.json` (SHA-256 + UTC timestamp + official URL).
+3. **Strict taxonomy separation:** Occupation-based counts (`ict_specialists_isco`) are never merged with sector-based counts (`it_sector_nace_j62`).
+
+---
+
+## 2. Installation & Workspace Layout
+
+### Requirements
+- **Python 3.14+** (standard virtual environment recommended).
+- Internet access only when running `sim fetch`; `sim doctor`, `sim report`, and `pytest` run 100% offline.
+
+### Setup
+```bash
+git clone https://github.com/marcosDLCS/spanish-it-market.git
+cd spanish-it-market
+python3.14 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+```
+
+### Runtime Directories (Git-Ignored)
+| Folder / File | Purpose | Tracked in Git? |
+| :--- | :--- | :--- |
+| `.sim_config.json` | Persistent CLI settings (language, rolling window, optional INE MCP config) | No (user-local) |
+| `.input/` | Raw official snapshots (`ine/`, `sepe/`, `eurostat/`) and `manifest.json` | No |
+| `.curated/` | Derived JSON & taxonomy-separated CSVs (`ict_specialists_isco.csv`, `it_sector_nace_j62.csv`) | No |
+| `.output/` | Standalone bilingual HTML storytelling report (`sim_it_market_report.html`) | No |
+
+---
+
+## 3. CLI Workflow Reference
+
+Run bare `sim` at any time to see the 80-column overview banner and command table.
+
+| Command | Common Flags | What It Does |
+| :--- | :--- | :--- |
+| `sim fetch` | `-s/--source`, `--ine-mcp`, `--ine-mcp-url`, `--ine-mcp-cmd`, `--sepe-url`, `-y/--years`, `-l/--lang` | Downloads official snapshots into `.input/` and updates `.input/manifest.json`. |
+| `sim doctor` | `--stale-days`, `-l/--lang` | Audits SHA-256 checksums, schemas, staleness, and provisional/incomplete periods without modifying `.input/`. |
+| `sim report` | `-l/--lang`, `-o/--output-dir`, `--no-html`, `-y/--years` | Verifies `.input/`, exports `.curated/`, prints the 80-column Rich summary, and writes `.output/sim_it_market_report.html`. |
+| `sim config` | `-l/--lang`, `-y/--years`, `--ine-mcp/--no-ine-mcp`, `--ine-mcp-url`, `--ine-mcp-cmd` | Inspects or persists defaults in `.sim_config.json`. |
+| `sim clean` | `--all`, `-y/--yes` | Removes generated files from `.output/` and `.curated/` (plus `.input/` when `--all` is given). |
+
+Global options: `-V`/`--version`, `-h`/`--help`, `--plain` (pure ASCII boxes without ANSI colors), and `--no-color` (also respects `NO_COLOR`).
+
+### Typical End-to-End Run
+```bash
+sim config --lang en --years 5
+sim fetch
+sim doctor
+sim report
+```
+
+---
+
+## 4. INE Direct Tempus3 API vs. Optional `--ine-mcp` Adapter
+
+By default, `sim fetch` calls the official **INE Tempus3 JSON API** directly over HTTPS (`https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/79281`). No extra server or account is required.
+
+If you prefer querying INE through the official open-source [`es-ine/mcp`](https://github.com/es-ine/mcp) server, pass `--ine-mcp`:
+
+- **Local stdio transport (default command `uvx ine-mcp`):**
+  ```bash
+  sim fetch --source ine --ine-mcp --ine-mcp-cmd "uvx ine-mcp"
+  ```
+- **Streamable HTTP transport (HTTPS or local loopback `127.0.0.1` / `localhost`):**
+  ```bash
+  sim fetch --source ine --ine-mcp --ine-mcp-url "http://127.0.0.1:8000/mcp"
+  ```
+
+You can also persist this choice with `sim config --ine-mcp`. Regardless of transport, `sim` validates official portal URLs and records `"transport": "ine-mcp"` in `.input/manifest.json`.
+
+---
+
+## 5. Ingesting SEPE Datos del Paro
+
+SEPE publishes monthly open-data CSV and Excel (`.xlsx`) datasets via its Sede Electrónica and `datos.gob.es`. You have two ways to ingest them:
+
+1. **Direct allowlisted HTTPS download:**
+   ```bash
+   sim fetch --source sepe --sepe-url "https://sede.sepe.gob.es/es/portaltrabaja/resources/sede/datos_abiertos/datos/<FILE>.csv"
+   ```
+   Only HTTPS URLs hosted on official allowlisted domains (`sede.sepe.gob.es`, `www.sepe.es`, `datos.gob.es`) are accepted.
+2. **Local official snapshot:** Place downloaded official SEPE CSV/XLSX files into `.input/sepe/` and run `sim fetch --source sepe`. `sim` auto-detects encoding (`utf-8-sig`, `utf-8`, `latin-1`, `cp1252`), delimiter (`;`, `,`, `\t`), and banner rows, then records the file's SHA-256 digest in `.input/manifest.json`.
+
+When neither a URL nor a local file is provided, `sim fetch` cleanly marks SEPE as `SKIP` instead of fabricating figures.
+
+---
+
+## 6. Interpreting Metrics Faithfully
+
+### ICT Specialists vs. IT Sector
+- **`ict_specialists_isco` (ISCO-08 / CNO-11):** Counts people *working in IT jobs across every industry* — a software engineer at a bank, retailer, or hospital is included. SEPE filters use CNO-11 prefixes `271`, `272`, `381`, `382`.
+- **`it_sector_nace_j62` (NACE Rev.2 / CNAE-09 Section J & `62–63`):** Counts *all employees inside IT and communications companies* — including HR, finance, and sales staff at those firms. SEPE filters use CNAE-09 divisions `62` and `63`.
+
+### Provisional, Incomplete & Missing Periods
+- **Provisional (`p` / `FK_TipoDato`):** Shown with `*` in the CLI and **hollow markers** in HTML inline SVG charts. Excluded from full-year YoY `%` deltas and CAGR.
+- **Incomplete years (`< 12` months in SEPE):** Tagged `incomplete` and kept out of complete-year annual totals.
+- **Missing or secret cells (`Secreto: true`):** Displayed as `—` and left blank in SVG lines (never smoothed or filled).
+
+### European Benchmarks & EU-27 Rank
+- **`ES` vs. `EU27_2020`:** Measures Spain's gap in percentage points (`pp`) against the EU-27 aggregate.
+- **Curated peers:** `DE`, `FR`, `IT`, `NL`, `PL`, `IE`, `SE`, `PT`.
+- **Exact EU-27 rank (`#1`–`#27`):** Computed strictly across the 27 EU member states (including `EL` for Greece; **excluding** the `EU27_2020` aggregate).
+
+---
+
+## 7. Step-by-Step Verification & Audit Walkthrough
+
+Follow these four steps to verify any figure shown in the console or HTML report:
+
+1. **Run the integrity auditor:**
+   ```bash
+   sim doctor
+   ```
+   Confirm every row shows `SHA: OK`, `Schema: OK`, and note any `stale` or `Prov/Inc` warnings.
+2. **Inspect `.input/manifest.json`:**
+   Locate the dataset entry (for example `eurostat` / `isoc_sks_itspt`) and note its `sha256`, `retrieved_at`, `local_path`, and `official_url`.
+3. **Recompute the file's SHA-256 checksum locally:**
+   ```bash
+   shasum -a 256 .input/eurostat/eurostat_isoc_sks_itspt.json
+   ```
+   The digest must match both `.input/manifest.json` and the **Provenance & SHA-256 Verification Appendix** inside `.output/sim_it_market_report.html`.
+4. **Cross-check on the official portal:**
+   Click the `official_url` link directly under the chart, table, or appendix row to inspect the live INE, SEPE, or Eurostat publication yourself.

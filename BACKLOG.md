@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `DOC-2` | `P2` | `Documentation` | Didactical Documentation | Bilingual User Guides (`docs/GUIDE_EN.md` & `docs/GUIDE_ES.md`) |
 | `DES-1` | `P2` | `Design` | Accessibility / Awesome Design | Editorial HTML Storytelling Theme System & WCAG 2.1 AA Verification |
 | `COH-1` | `P2` | `Cohesion` | Cohesion | Unified Bilingual i18n Registry & Shared Provenance Citation Formatter |
 | `SIMP-1` | `P2` | `Simplicity` | Simplicity / Performance | Deterministic Offline Schema Fixtures & Zero-Bloat Dependency Audit |
@@ -65,12 +64,7 @@ _No pending tasks._
 
 ## 📚 Documentation
 
-### `DOC-2` (`P2`) — Bilingual User Guides (`docs/GUIDE_EN.md` & `docs/GUIDE_ES.md`)
-- **Goal:** Deliver plain-language, didactical bilingual guides covering setup, CLI workflows, and faithful interpretation of Spanish and European IT market metrics.
-- **Target Components:** `docs/GUIDE_EN.md` and `docs/GUIDE_ES.md`.
-- **Acceptance Criteria:**
-  1. Full EN/ES structural parity explaining `sim` commands, default direct INE API vs. optional `--ine-mcp` mode, caching in `.input/`/`.curated/`/`.output/`, and how to interpret ICT Specialists vs. IT Sector series.
-  2. Step-by-step instructions showing how to trace any metric in the CLI or HTML report back to its official INE, SEPE, or Eurostat portal and verify its SHA-256 entry in `.input/manifest.json`.
+_No pending tasks._
 
 ---
 

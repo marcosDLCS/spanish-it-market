@@ -3,7 +3,7 @@
 > Python CLI tool and reporting engine analyzing the **last 5 years of IT labour-market evolution in Spain vs. Europe**, backed exclusively by official public datasets from **INE**, **SEPE (Datos del Paro)**, and **Eurostat**.
 
 [![Python](https://img.shields.io/badge/Python-3.14+-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
-[![Version](https://img.shields.io/badge/version-2026.12.006-blue.svg)](pyproject.toml)
+[![Version](https://img.shields.io/badge/version-2026.12.007-blue.svg)](pyproject.toml)
 [![CLI Framework](https://img.shields.io/badge/CLI-Typer-009688?style=flat)](https://typer.tiangolo.com/)
 [![Terminal UI](https://img.shields.io/badge/UI-Rich-E9573F?style=flat)](https://rich.readthedocs.io/)
 [![Code Style: Ruff](https://img.shields.io/badge/Code%20Style-Ruff-000000?style=flat&logo=ruff&logoColor=white)](https://astral.sh/ruff)
@@ -11,6 +11,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat)](LICENSE)
 
 - [📚 Official Data Sources & Methodology](docs/SOURCES.md) — exact table IDs, filters, URLs, and caveats
+- [📘 User Guide (English)](docs/GUIDE_EN.md) | [Guía de Usuario (Español)](docs/GUIDE_ES.md)
 - [🤝 Contributing Guide](CONTRIBUTING.md) — Ruff, Pytest, CalVer, and security checks
 - [📋 Project Backlog](BACKLOG.md) | [🤖 Agent Guide](AGENTS.md)
 
