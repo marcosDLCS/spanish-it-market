@@ -1,0 +1,162 @@
+"""Internationalization (i18n) registry with strict EN/ES key parity for sim."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+from src.config import get_language
+
+
+class I18nNamespace(StrEnum):
+    """Domain namespaces for structured localization."""
+
+    APP = "app"
+    CLI = "cli"
+    STATUS = "status"
+    FETCH = "fetch"
+    DOCTOR = "doctor"
+    REPORT = "report"
+
+
+STRUCTURED_TRANSLATIONS: dict[str, dict[str, dict[str, str]]] = {
+    "en": {
+        "app": {
+            "title": "SPANISH IT MARKET (sim)",
+            "subtitle": "5-year IT labour-market evolution in Spain vs. Europe (INE, SEPE, Eurostat)",
+            "overview_heading": "OVERVIEW",
+            "overview_text": (
+                "Analyzes 5 years of IT labour-market evolution in Spain compared against the "
+                "EU-27 average, peer economies, and full EU-27 ranking using official public "
+                "datasets from INE, SEPE, and Eurostat."
+            ),
+        },
+        "cli": {
+            "available_commands": "AVAILABLE COMMANDS",
+            "cmd_header": "Command",
+            "desc_header": "Description",
+            "cmd_fetch_desc": "Download official INE, SEPE, and Eurostat snapshots into .input/.",
+            "cmd_doctor_desc": "Audit .input/ manifests, checksums, schemas, and period completeness.",
+            "cmd_report_desc": "Render 80-column console summary and export single-page HTML report.",
+            "cmd_config_desc": "Inspect or update persistent settings in .sim_config.json.",
+            "cmd_clean_desc": "Remove generated files from .output/, .curated/, and optionally .input/.",
+            "config_title": "CONFIGURATION (.sim_config.json)",
+            "config_updated": "Configuration updated successfully.",
+            "config_key_header": "Setting",
+            "config_val_header": "Value",
+            "clean_confirm": "Delete {count} file(s) across {targets}?",
+            "clean_done": "Removed {count} file(s) from target directories.",
+            "clean_none": "No files found to remove in target directories.",
+            "clean_aborted": "Cleanup aborted by user.",
+            "error_prefix": "Error:",
+            "unexpected_error_prefix": "Unexpected error:",
+            "version_label": "sim {version}",
+        },
+        "status": {
+            "pending_fetch": "Ingestion pipeline is scheduled in task ARCH-2.",
+            "pending_doctor": "Data integrity auditor (sim doctor) is scheduled in task FEAT-1.",
+            "pending_report": "Console and HTML report renderer (sim report) is scheduled in task FEAT-2.",
+        },
+        "fetch": {
+            "summary_title": "OFFICIAL DATA INGESTION SUMMARY",
+            "col_source": "Source",
+            "col_dataset": "Dataset",
+            "col_scope": "Taxonomy",
+            "col_points": "Pts",
+            "col_sha": "SHA-256",
+            "col_status": "Status",
+            "manifest_written": "Manifest updated: {path} ({count} entries)",
+            "status_ok": "OK",
+            "status_skipped": "SKIP",
+            "no_sepe_input": "No SEPE URL or local file found in .input/sepe/.",
+        },
+        "doctor": {
+            "summary_title": "DATA INTEGRITY AUDIT",
+        },
+        "report": {
+            "summary_title": "SPANISH IT MARKET REPORT",
+        },
+    },
+    "es": {
+        "app": {
+            "title": "MERCADO TI ESPAÑOL (sim)",
+            "subtitle": "Evolución laboral TI en 5 años: España vs. Europa (INE, SEPE, Eurostat)",
+            "overview_heading": "RESUMEN",
+            "overview_text": (
+                "Analiza 5 años de evolución del mercado laboral TI en España frente a la media "
+                "UE-27, países pares y el ranking completo UE-27 utilizando exclusivamente datos "
+                "oficiales de INE, SEPE y Eurostat."
+            ),
+        },
+        "cli": {
+            "available_commands": "COMANDOS DISPONIBLES",
+            "cmd_header": "Comando",
+            "desc_header": "Descripción",
+            "cmd_fetch_desc": "Descargar datos oficiales de INE, SEPE y Eurostat en .input/.",
+            "cmd_doctor_desc": "Auditar manifiestos, sumas SHA-256, esquemas y periodos en .input/.",
+            "cmd_report_desc": "Mostrar resumen en consola (80 col.) y exportar informe HTML.",
+            "cmd_config_desc": "Consultar o actualizar la configuración en .sim_config.json.",
+            "cmd_clean_desc": "Eliminar archivos generados en .output/, .curated/ y opcionalmente .input/.",
+            "config_title": "CONFIGURACIÓN (.sim_config.json)",
+            "config_updated": "Configuración actualizada correctamente.",
+            "config_key_header": "Ajuste",
+            "config_val_header": "Valor",
+            "clean_confirm": "¿Eliminar {count} archivo(s) de {targets}?",
+            "clean_done": "Se eliminaron {count} archivo(s) de los directorios seleccionados.",
+            "clean_none": "No se encontraron archivos para eliminar.",
+            "clean_aborted": "Limpieza cancelada por el usuario.",
+            "error_prefix": "Error:",
+            "unexpected_error_prefix": "Error inesperado:",
+            "version_label": "sim {version}",
+        },
+        "status": {
+            "pending_fetch": "La ingesta de datos está planificada en la tarea ARCH-2.",
+            "pending_doctor": "El auditor de integridad (sim doctor) está planificado en la tarea FEAT-1.",
+            "pending_report": "El generador de informes (sim report) está planificado en la tarea FEAT-2.",
+        },
+        "fetch": {
+            "summary_title": "RESUMEN DE INGESTA DE DATOS OFICIALES",
+            "col_source": "Fuente",
+            "col_dataset": "Conjunto",
+            "col_scope": "Taxonomía",
+            "col_points": "Pts",
+            "col_sha": "SHA-256",
+            "col_status": "Estado",
+            "manifest_written": "Manifiesto actualizado: {path} ({count} entradas)",
+            "status_ok": "OK",
+            "status_skipped": "OMIT",
+            "no_sepe_input": "No se indicó URL de SEPE ni hay archivos en .input/sepe/.",
+        },
+        "doctor": {
+            "summary_title": "AUDITORÍA DE INTEGRIDAD DE DATOS",
+        },
+        "report": {
+            "summary_title": "INFORME MERCADO TI ESPAÑOL",
+        },
+    },
+}
+
+
+def t(key: str, lang: str | None = None, **kwargs: object) -> str:
+    """Resolve a dot-notated translation key (e.g. 'cli.config_title') in EN or ES."""
+    active_lang = (lang or get_language()).lower()
+    if active_lang not in STRUCTURED_TRANSLATIONS:
+        active_lang = "en"
+    if "." not in key:
+        return key
+    namespace, entry_key = key.split(".", 1)
+    template = STRUCTURED_TRANSLATIONS[active_lang].get(namespace, {}).get(entry_key)
+    if template is None:
+        template = STRUCTURED_TRANSLATIONS["en"].get(namespace, {}).get(entry_key, key)
+    if kwargs:
+        return template.format(**kwargs)
+    return template
+
+
+def get_all_keys(lang: str) -> set[str]:
+    """Return the complete set of dot-notated translation keys for a language."""
+    registry = STRUCTURED_TRANSLATIONS.get(lang, {})
+    keys: set[str] = set()
+    for namespace, entries in registry.items():
+        for entry_key in entries:
+            keys.add(f"{namespace}.{entry_key}")
+    return keys

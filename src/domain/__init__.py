@@ -1,0 +1,61 @@
+"""Domain layer exports for Spanish IT Market (sim)."""
+
+from src.domain.exceptions import (
+    ConfigError,
+    CurationError,
+    IngestionError,
+    PresentationError,
+    SimError,
+    ValidationError,
+)
+from src.domain.models import (
+    MANIFEST_SCHEMA_VERSION,
+    MarketIndicator,
+    ProvenanceManifest,
+    SourceMetadata,
+    TimeSeriesPoint,
+)
+from src.domain.sources import (
+    EU27_AGGREGATE_CODE,
+    EU27_MEMBER_CODES,
+    EUROPEAN_PEER_CODES,
+    OFFICIAL_ALLOWED_HOSTS,
+    OFFICIAL_DATASETS,
+    SEPE_IT_CNAE09_DIVISIONS,
+    SEPE_IT_CNO11_PREFIXES,
+    SPAIN_GEO_CODE,
+    DatasetDescriptor,
+    DataSource,
+    PeriodFrequency,
+    PeriodStatus,
+    TaxonomyScope,
+    validate_official_https_url,
+)
+
+__all__ = [
+    "EU27_AGGREGATE_CODE",
+    "EU27_MEMBER_CODES",
+    "EUROPEAN_PEER_CODES",
+    "MANIFEST_SCHEMA_VERSION",
+    "OFFICIAL_ALLOWED_HOSTS",
+    "OFFICIAL_DATASETS",
+    "SEPE_IT_CNAE09_DIVISIONS",
+    "SEPE_IT_CNO11_PREFIXES",
+    "SPAIN_GEO_CODE",
+    "ConfigError",
+    "CurationError",
+    "DataSource",
+    "DatasetDescriptor",
+    "IngestionError",
+    "MarketIndicator",
+    "PeriodFrequency",
+    "PeriodStatus",
+    "PresentationError",
+    "ProvenanceManifest",
+    "SimError",
+    "SourceMetadata",
+    "TaxonomyScope",
+    "TimeSeriesPoint",
+    "ValidationError",
+    "validate_official_https_url",
+]

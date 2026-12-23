@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `ARCH-1` | `P1` | `Architecture` | Simplicity / Architecture | Project Scaffold, Python 3.14+ Tooling & Provenance Domain Core |
 | `ARCH-2` | `P1` | `Architecture` | Data Truth & Provenance | Official Data Ingestion Clients & Immutable Provenance Manifest (INE, SEPE, Eurostat) |
 | `SEC-1` | `P1` | `Security` | Data Truth & Provenance / Security | Repository Hygiene, Secret Scanner & Official HTTPS Allowlist (`src/security.py`) |
 | `FEAT-1` | `P1` | `Features` | Data Truth & Provenance | Data Integrity Auditor (`sim doctor`) & Curation Engine |
@@ -61,14 +60,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 ---
 
 ## 🏗️ Architecture
-
-### `ARCH-1` (`P1`) — Project Scaffold, Python 3.14+ Tooling & Provenance Domain Core
-- **Goal:** Establish the repository package skeleton, quality tooling, configuration persistence, lazy Typer CLI, and provenance-tagged domain models mirroring `electricity-share-distributor`.
-- **Target Components:** `pyproject.toml`, `.pre-commit-config.yaml`, `src/version.py`, `src/config.py`, `src/cli.py`, `src/domain/models.py`, `src/domain/exceptions.py`, `src/domain/sources.py`, and `tests/`.
-- **Acceptance Criteria:**
-  1. `pyproject.toml` targets Python `>=3.14`, exposes `sim = "src.cli:main"`, configures Ruff (including `ANN401` forbidding bare `Any`), and configures Pytest.
-  2. `src/version.py` implements CalVer (`YYYY.MM.NNN`) with `bump` and `check`; `src/config.py` persists `.sim_config.json`; `src/cli.py` lazily dispatches `fetch`, `doctor`, `report`, `config`, `clean`, and `-V`/`--version`.
-  3. `src/domain/` defines typed exceptions (`SimError`, etc.) and frozen dataclasses tagging every observation with classification taxonomy (`ict_specialists_isco` vs. `it_sector_nace_j62`), provisional/incomplete flags, and official citation URLs.
 
 ### `ARCH-2` (`P1`) — Official Data Ingestion Clients & Immutable Provenance Manifest (INE, SEPE, Eurostat)
 - **Goal:** Fetch unaltered official data from INE, SEPE, and Eurostat into untracked `.input/` directories with full cryptographic and citation provenance.
