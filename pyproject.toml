@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "spanish-it-market"
-version = "2026.12.008"
+version = "2026.12.009"
 description = "CLI tool and reporting engine analyzing 5-year IT labour-market evolution in Spain vs. Europe from official INE, SEPE, and Eurostat data"
 readme = "README.md"
 requires-python = ">=3.14"

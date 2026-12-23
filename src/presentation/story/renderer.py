@@ -16,7 +16,10 @@ from src.presentation.story.charts import (
 from src.presentation.story.i18n import build_story_i18n
 from src.presentation.story.scripts import render_story_script
 from src.presentation.story.styles import SIM_CSS_STYLES, SIM_FAVICON_DATA_URI
-from src.presentation.views.common import format_source_badge
+from src.presentation.views.common import (
+    format_period_status_marker,
+    format_provenance_html,
+)
 from src.version import get_version
 
 
@@ -31,21 +34,6 @@ def _fmt_signed(val: float | None, decimals: int = 2, suffix: str = "") -> str:
         return "—"
     sign = "+" if val > 0 else ""
     return f"{sign}{val:.{decimals}f}{suffix}"
-
-
-def _source_citation_html(entry: SourceMetadata | None) -> str:
-    if entry is None:
-        return ""
-    utc_date = entry.retrieved_at.strftime("%Y-%m-%d %H:%M UTC")
-    badge = escape(format_source_badge(entry))
-    url = escape(entry.official_url, quote=True)
-    return (
-        f'<p class="source-line">'
-        f'<span class="mono">{badge}</span> · {escape(utc_date)} · '
-        f'SHA-256 <span class="mono">{escape(entry.sha256[:12])}</span> · '
-        f'<a href="{url}" target="_blank" rel="noopener noreferrer">{url}</a>'
-        f"</p>"
-    )
 
 
 def _find_entry(
@@ -119,13 +107,16 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         for period in sorted(set(es_by_p) | set(eu_by_p)):
             pe = es_by_p.get(period)
             pu = eu_by_p.get(period)
-            es_txt = _fmt(pe.value, 1, "%") if pe else "—"
-            if pe and pe.status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE):
-                es_txt += "*"
-            eu_txt = _fmt(pu.value, 1, "%") if pu else "—"
-            if pu and pu.status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE):
-                eu_txt += "*"
-            status_txt = pe.status.value if pe else (pu.status.value if pu else "missing")
+            marker_e, label_e = format_period_status_marker(
+                pe.status if pe else None, lang=active_lang
+            )
+            marker_u, _ = format_period_status_marker(pu.status if pu else None, lang=active_lang)
+            es_txt = (_fmt(pe.value, 1, "%") + marker_e) if pe else "—"
+            eu_txt = (_fmt(pu.value, 1, "%") + marker_u) if pu else "—"
+            _, fallback_status = format_period_status_marker(
+                pu.status if pu else None, lang=active_lang
+            )
+            status_txt = label_e if pe else fallback_status
             ch1_rows += (
                 f'<tr><td class="mono">{escape(period)}</td>'
                 f'<td class="num">{escape(es_txt)}</td>'
@@ -220,7 +211,9 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
             + "</div>"
             for s in sepe_summaries
         )
-        sepe_sources = "".join(_source_citation_html(entry) for entry in sepe_entries)
+        sepe_sources = "".join(
+            format_provenance_html(entry, lang=active_lang) for entry in sepe_entries
+        )
     else:
         sepe_blocks = f'<p class="kpi-meta" data-i18n="ch4_empty">{escape(ui["ch4_empty"])}</p>'
         sepe_sources = ""
@@ -322,7 +315,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
       </div>
       <p class="kpi-meta" data-i18n="ch1_note">{escape(ui["ch1_note"])}</p>
       {ch1_details_html}
-      {_source_citation_html(euro_ict_meta)}
+      {format_provenance_html(euro_ict_meta, lang=active_lang)}
     </section>
 
     <section class="chapter" aria-labelledby="ch2-heading">
@@ -345,7 +338,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         <tbody>{peer_rows_html}</tbody>
       </table>
       <p class="kpi-meta" data-i18n="ch2_note">{escape(ui["ch2_note"])}</p>
-      {_source_citation_html(euro_ict_meta)}
+      {format_provenance_html(euro_ict_meta, lang=active_lang)}
     </section>
 
     <section class="chapter" aria-labelledby="ch3-heading">
@@ -356,8 +349,8 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
       <div class="chart-wrap">{ch3_svg}</div>
       <p class="kpi-meta" data-i18n="ch3_note">{escape(ui["ch3_note"])}</p>
       {ch3_details_html}
-      {_source_citation_html(ine_meta)}
-      {_source_citation_html(euro_sec_meta)}
+      {format_provenance_html(ine_meta, lang=active_lang)}
+      {format_provenance_html(euro_sec_meta, lang=active_lang)}
     </section>
 
     <section class="chapter" aria-labelledby="ch4-heading">

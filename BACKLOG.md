@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `COH-1` | `P2` | `Cohesion` | Cohesion | Unified Bilingual i18n Registry & Shared Provenance Citation Formatter |
 | `SIMP-1` | `P2` | `Simplicity` | Simplicity / Performance | Deterministic Offline Schema Fixtures & Zero-Bloat Dependency Audit |
 
 ---
@@ -46,12 +45,7 @@ _No pending tasks._
 
 ## 🔗 Cohesion
 
-### `COH-1` (`P2`) — Unified Bilingual i18n Registry & Shared Provenance Citation Formatter
-- **Goal:** Eliminate duplication between CLI and HTML copy and enforce strict EN/ES localization parity plus consistent source citations everywhere.
-- **Target Components:** `src/i18n.py`, `src/presentation/story/i18n.py`, `src/presentation/views/common.py`, and `tests/test_i18n.py`.
-- **Acceptance Criteria:**
-  1. Automated test enforces 100% EN/ES key symmetry across CLI and HTML storytelling registries.
-  2. A single shared provenance citation formatter renders dataset codes, period status markers, retrieval dates, and official URLs uniformly across Rich terminal views and HTML report sections.
+_No pending tasks._
 
 ---
 
