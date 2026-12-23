@@ -177,3 +177,98 @@ def test_report_clears_previous_output_files(
     res_no_html = runner.invoke(app, ["--plain", "report", "--no-html"])
     assert res_no_html.exit_code == 0
     assert list(out_dir.iterdir()) == []
+
+
+def test_report_renders_ict_cno_65134_and_sepe_5y_charts_and_tables(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import struct
+
+    from tests.test_xls_reader import _biff_rec, build_synthetic_xls
+
+    monkeypatch.chdir(tmp_path)
+    input_dir = tmp_path / ".input"
+    now = datetime(2026, 12, 23, 18, 0, tzinfo=UTC)
+    manager = ManifestManager(input_dir)
+
+    ine_65134 = (Path(__file__).parent / "fixtures" / "ine_epa_65134.json").read_bytes()
+    m_ine = manager.write_snapshot(
+        source=DataSource.INE,
+        filename="ine_table_65134.json",
+        raw_bytes=ine_65134,
+        dataset_id="65134",
+        title="INE EPA 65134",
+        taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+        official_url="https://www.ine.es/jaxiT3/Tabla.htm?t=65134",
+        api_url="https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65134",
+        retrieved_at=now,
+    )
+
+    def _xls(sheet: str, hdr: str, cno27: float, cno38: float) -> bytes:
+        sst = [
+            (hdr, False),
+            ("27 PROF. TECNOLOGÍAS DE LA INFORMACIÓN", True),
+            ("38 TÉC. TECNOLOG. INFORMAC. Y COMUNICACIONES (TIC)", True),
+        ]
+        cells = [
+            _biff_rec(0x00FD, struct.pack("<HHHI", 4, 2, 0, 0)),
+            _biff_rec(0x00FD, struct.pack("<HHHI", 9, 0, 0, 1)),
+            _biff_rec(0x0203, struct.pack("<HHHd", 9, 2, 0, cno27)),
+            _biff_rec(0x00FD, struct.pack("<HHHI", 10, 0, 0, 2)),
+            _biff_rec(0x0203, struct.pack("<HHHd", 10, 2, 0, cno38)),
+        ]
+        return build_synthetic_xls([(sheet, cells)], sst_strings=sst)
+
+    m_u25 = manager.write_snapshot(
+        source=DataSource.SEPE,
+        filename="sepe_empleo_2025_12.xls",
+        raw_bytes=_xls("1.3", "PARADOS", 15000.0, 29000.0),
+        dataset_id="sepe_empleo_2025_12",
+        title="SEPE Empleo 2025-12",
+        taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+        official_url="https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas/empleo/estadisticas-nuevas/2025/diciembre.html",
+        api_url="https://www.sepe.es/files/2025/ESTADISTICA-DE-EMPLEO.xls",
+        retrieved_at=now,
+    )
+    m_u26 = manager.write_snapshot(
+        source=DataSource.SEPE,
+        filename="sepe_empleo_2026_11.xls",
+        raw_bytes=_xls("1.3", "PARADOS", 16463.0, 29990.0),
+        dataset_id="sepe_empleo_2026_11",
+        title="SEPE Empleo 2026-11",
+        taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+        official_url="https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas/empleo/estadisticas-nuevas/2026/noviembre.html",
+        api_url="https://www.sepe.es/files/2026/ESTAD-STICA_DE_EMPLEO.xls",
+        retrieved_at=now,
+    )
+    m_c25 = manager.write_snapshot(
+        source=DataSource.SEPE,
+        filename="sepe_contratos_2025_12.xls",
+        raw_bytes=_xls("2.3A", "TOTAL", 54596.0, 181379.0),
+        dataset_id="sepe_contratos_2025_12",
+        title="SEPE Contratos 2025-12",
+        taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+        official_url="https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas/contratos/estadisticas-nuevas/2025/diciembre.html",
+        api_url="https://www.sepe.es/files/2025/ESTADISTICA_DE_CONTRATOS_ACUM.xls",
+        retrieved_at=now,
+    )
+    manager.save_entries([m_ine, m_u25, m_u26, m_c25])
+
+    res = runner.invoke(app, ["--plain", "report", "--lang", "es"])
+    assert res.exit_code == 0, res.output
+    assert "780.4k" in res.output
+    assert "46,453*" in res.output
+    assert "235,975" in res.output
+
+    html = (tmp_path / ".output" / "sim_it_market_report.html").read_text(encoding="utf-8")
+    assert "65134" in html
+    assert "780.4k" in html
+    assert "46,453*" in html
+    assert "235,975" in html
+    # Incomplete bars use diagonal hatch patterns with clean solid strokes (never dashed boxes).
+    assert '<pattern id="pat-inc-annual-' in html
+    assert not re.search(r"<rect\b[^>]*stroke-dasharray=", html)
+    assert not re.search(r"<h3[^>]*>sepe_", html)
+    assert 'data-i18n="details_ch3_ict"' in html
+    assert 'data-i18n="details_ch4_unemp"' in html
+    assert 'data-i18n="details_ch4_contracts"' in html

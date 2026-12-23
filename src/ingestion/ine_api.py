@@ -1,4 +1,4 @@
-"""Direct INE Tempus3 JSON API client and EPA Section J parser."""
+"""Direct INE Tempus3 JSON API client and EPA occupation / Section J parser."""
 
 from __future__ import annotations
 
@@ -21,11 +21,20 @@ from src.ingestion.http import OfficialHttpClient
 from src.ingestion.manifest import ManifestManager
 
 INE_API_BASE: Final[str] = "https://servicios.ine.es/wstempus/js/ES"
+INE_EPA_OCCUPATION_TABLE_ID: Final[str] = "65134"
 INE_EPA_BRANCH_TABLE_ID: Final[str] = "65123"
 INE_PORTAL_URL_TEMPLATE: Final[str] = "https://www.ine.es/jaxiT3/Tabla.htm?t={table_id}"
 
 _QUARTER_BY_FK_PERIODO: Final[dict[int, int]] = {19: 1, 20: 2, 21: 3, 22: 4}
 _QUARTER_TEXT_PATTERN = re.compile(r"T([1-4])", re.IGNORECASE)
+_CNO27_PATTERN = re.compile(
+    r"profesionales\s+de\s+las\s+tecnolog[ií]as\s+de\s+la\s+informaci[oó]n",
+    re.IGNORECASE,
+)
+_CNO38_PATTERN = re.compile(
+    r"t[eé]cnicos\s+de\s+las\s+tecnolog[ií]as\s+de\s+la\s+informaci[oó]n",
+    re.IGNORECASE,
+)
 _SECTION_J_PATTERN = re.compile(
     r"informaci[oó]n\s+y\s+comunicaciones|secci[oó]n\s+j|"
     r"telecomunicaciones,\s*programaci[oó]n\s+inform[aá]tica",
@@ -126,18 +135,29 @@ def parse_ine_epa_payload(
     ] = []
     max_year = 0
 
+    is_occupation_scope = metadata.taxonomy is TaxonomyScope.ICT_SPECIALISTS_ISCO
     for series_obj in decoded:
         if not isinstance(series_obj, dict):
             continue
         name = str(series_obj.get("Nombre", "")).strip()
-        if not name or _EXCLUDE_BRANCH_PATTERN.search(name):
+        if not name:
             continue
-        if _SECTION_J_PATTERN.search(name):
-            branch_tag = "secj"
-        elif _DIV62_PATTERN.search(name):
-            branch_tag = "div62"
+        if is_occupation_scope:
+            if _CNO27_PATTERN.search(name):
+                branch_tag = "cno27"
+            elif _CNO38_PATTERN.search(name):
+                branch_tag = "cno38"
+            else:
+                continue
         else:
-            continue
+            if _EXCLUDE_BRANCH_PATTERN.search(name):
+                continue
+            if _SECTION_J_PATTERN.search(name):
+                branch_tag = "secj"
+            elif _DIV62_PATTERN.search(name):
+                branch_tag = "div62"
+            else:
+                continue
         if _SPECIFIC_SEX_PATTERN.search(name):
             continue
 
@@ -205,7 +225,93 @@ def parse_ine_epa_payload(
             )
         )
 
+    if is_occupation_scope:
+        indicators.extend(_synthesize_ict_totals(indicators, metadata))
+
     return indicators
+
+
+def _synthesize_ict_totals(
+    indicators: list[MarketIndicator],
+    metadata: SourceMetadata,
+) -> list[MarketIndicator]:
+    """Sum CNO-11 27 + 38 into combined ICT occupation indicators strictly on shared quarters."""
+    combined: list[MarketIndicator] = []
+    for unit, suffix, label in (
+        (
+            "THS_PER",
+            "ths",
+            "Total Nacional. Ambos sexos. Ocupaciones TIC (CNO-11 27+38). Valor absoluto.",
+        ),
+        (
+            "PC_EMP",
+            "pct",
+            "Total Nacional. Ambos sexos. Ocupaciones TIC (CNO-11 27+38). Porcentaje.",
+        ),
+    ):
+        ind_27 = next(
+            (i for i in indicators if "_cno27_" in i.indicator_id and i.unit == unit),
+            None,
+        )
+        ind_38 = next(
+            (i for i in indicators if "_cno38_" in i.indicator_id and i.unit == unit),
+            None,
+        )
+        if ind_27 is None or ind_38 is None:
+            continue
+        map_27 = {(p.year, p.subperiod): p for p in ind_27.points if p.subperiod is not None}
+        map_38 = {(p.year, p.subperiod): p for p in ind_38.points if p.subperiod is not None}
+        shared_keys = sorted(set(map_27) & set(map_38))
+        points: list[TimeSeriesPoint] = []
+        for year, quarter in shared_keys:
+            if quarter is None:
+                continue
+            p27 = map_27[(year, quarter)]
+            p38 = map_38[(year, quarter)]
+            if p27.value is None or p38.value is None:
+                total_val: float | None = None
+            else:
+                total_val = round(p27.value + p38.value, 1)
+            status = (
+                PeriodStatus.PROVISIONAL
+                if PeriodStatus.PROVISIONAL in (p27.status, p38.status)
+                else PeriodStatus.FINAL
+            )
+            points.append(
+                TimeSeriesPoint(
+                    period=f"{year}Q{quarter}",
+                    year=year,
+                    subperiod=quarter,
+                    frequency=PeriodFrequency.QUARTERLY,
+                    geo=SPAIN_GEO_CODE,
+                    value=total_val,
+                    unit=unit,
+                    status=status,
+                    taxonomy=metadata.taxonomy,
+                )
+            )
+        if points:
+            combined.append(
+                MarketIndicator(
+                    indicator_id=f"ine_{metadata.dataset_id}_ict_total_{suffix}",
+                    label=label,
+                    taxonomy=metadata.taxonomy,
+                    frequency=PeriodFrequency.QUARTERLY,
+                    unit=unit,
+                    points=tuple(points),
+                    source=metadata,
+                )
+            )
+    return combined
+
+
+def resolve_ine_taxonomy(table_id: str, taxonomy: TaxonomyScope | None = None) -> TaxonomyScope:
+    """Resolve taxonomy scope from explicit override or official INE EPA table ID."""
+    if taxonomy is not None:
+        return taxonomy
+    if table_id == INE_EPA_OCCUPATION_TABLE_ID:
+        return TaxonomyScope.ICT_SPECIALISTS_ISCO
+    return TaxonomyScope.IT_SECTOR_NACE_J62
 
 
 class IneApiClient:
@@ -217,12 +323,18 @@ class IneApiClient:
     def fetch_table(
         self,
         input_dir: Path,
-        table_id: str = INE_EPA_BRANCH_TABLE_ID,
+        table_id: str = INE_EPA_OCCUPATION_TABLE_ID,
         window_years: int = 5,
         tv_filters: Sequence[str] = (),
-        taxonomy: TaxonomyScope = TaxonomyScope.IT_SECTOR_NACE_J62,
+        taxonomy: TaxonomyScope | None = None,
     ) -> tuple[SourceMetadata, list[MarketIndicator]]:
         """Download raw Tempus3 JSON, persist untouched snapshot, and parse indicators."""
+        resolved_taxonomy = resolve_ine_taxonomy(table_id, taxonomy)
+        scope_label = (
+            "EPA ICT occupations CNO-11"
+            if resolved_taxonomy is TaxonomyScope.ICT_SPECIALISTS_ISCO
+            else "EPA IT sector"
+        )
         api_url = f"{INE_API_BASE}/DATOS_TABLA/{table_id}"
         official_url = INE_PORTAL_URL_TEMPLATE.format(table_id=table_id)
         params: list[tuple[str, str | int]] = [("nult", max(window_years, 1) * 4 + 4)]
@@ -236,8 +348,8 @@ class IneApiClient:
             filename=f"ine_table_{table_id}.json",
             raw_bytes=payload.content,
             dataset_id=table_id,
-            title=f"INE Tempus3 table {table_id} (EPA IT sector)",
-            taxonomy=taxonomy,
+            title=f"INE Tempus3 table {table_id} ({scope_label})",
+            taxonomy=resolved_taxonomy,
             official_url=official_url,
             api_url=payload.url,
             retrieved_at=payload.retrieved_at,

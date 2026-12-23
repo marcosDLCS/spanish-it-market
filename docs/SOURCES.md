@@ -23,16 +23,17 @@ These series are never merged or summed in `.curated/`, CLI tables, or HTML char
 
 | Field | Value |
 | :--- | :--- |
-| **Dataset / Table ID** | `65123` (primary 5-year CNAE-2009 EPA table); companion CNAE-2025 table `79281` (from 2026Q1) |
-| **Taxonomy Scope** | `it_sector_nace_j62` |
+| **Primary Dataset / Table ID** | `65134` (*Ocupados por sexo y ocupación — CNO-11*, all sectors) |
+| **Taxonomy Scope** | `ict_specialists_isco` |
 | **Cadence** | Quarterly (`T1`–`T4` / `FK_Periodo` `19`–`22`) |
-| **Default API Endpoint** | `https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65123` |
-| **Official Portal URL** | `https://www.ine.es/jaxiT3/Tabla.htm?t=65123` |
+| **Default API Endpoint** | `https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65134` |
+| **Official Portal URL** | `https://www.ine.es/jaxiT3/Tabla.htm?t=65134` |
+| **Optional Sector Tables** | `65123` (CNAE-2009 Section J / Div. 62) and `79281` (CNAE-2025, from 2026Q1) — `it_sector_nace_j62` |
 | **Optional MCP Adapter** | Compatible with [`es-ine/mcp`](https://github.com/es-ine/mcp) — Operation `EPA` (`293`, *Encuesta de Población Activa*), tool `ine_select_multiple_table_data` (`det=2`, `tip="AM"`). |
-| **Filters Applied** | National total (`Ambos sexos`), Section J (*Información y comunicaciones*), CNAE-2025 IT aggregate (*Telecomunicaciones, programación informática, consultoría, infraestructura informática y otros servicios de información*), and Division `62` (*Programación, consultoría y otras actividades relacionadas con la informática*), excluding manufacturing and radio/TV broadcasting. |
+| **Filters Applied** | National total (`Ambos sexos`), CNO-11 subgroup `27` (*Profesionales de las tecnologías de la información*) and subgroup `38` (*Técnicos de las tecnologías de la información y las comunicaciones (TIC)*) across **all economic sectors**. Combined `Total TIC (27+38)` is computed strictly on shared non-null quarters. |
 
 **Statistical Caveats:**
-- **CNAE-2009 vs. CNAE-2025:** INE transitions tables across CNAE-2009 and CNAE-2025 encodings; `sim` detects both naming styles without altering raw payloads.
+- **Combined CNO-11 `27 + 38`:** Individual subgroups `27` and `38` are always preserved alongside the summed total. If either component is provisional, the combined quarter is marked `provisional`; if either is missing/secret, the total stays `null`.
 - **Provisional & Secret Cells:** Observations flagged as provisional (`FK_TipoDato` `2`/`3` or provisional notes) are marked `provisional` and excluded from full-year YoY `%` deltas. Cells marked `Secreto: true` are preserved as `null`/`—` (never interpolated).
 
 ---
@@ -41,21 +42,22 @@ These series are never merged or summed in `.curated/`, CLI tables, or HTML char
 
 | Field | Value |
 | :--- | :--- |
-| **Datasets** | Registered unemployment (`paro_registrado`) & registered contracts (`contratos_registrados`) |
+| **Primary Datasets (5-year CNO-11 `.xls`)** | Official monthly statistical workbooks: registered unemployment (`ESTADISTICA-DE-EMPLEO.xls` / `ESTAD-STICA_DE_EMPLEO.xls`, **Sheet `1.3`**, col `PARADOS`) & annual cumulative registered contracts (`ESTADISTICA_DE_CONTRATOS_ACUM.xls`, **Sheet `2.3A`**, col `TOTAL`) |
+| **Unemployment Index** | `https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas/empleo/estadisticas-nuevas.html` |
+| **Contracts Index** | `https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas/contratos/estadisticas-nuevas.html` |
 | **Official Open Data Portal** | `https://sede.sepe.gob.es/portalSede/datos-abiertos/catalogo-de-datos-del-SEPE.html` |
-| **Automatic Catalog Discovery** | `https://datos.gob.es/apidata/catalog/dataset/publisher/EA0041513` (discovers monthly `Demandantes_empleo_por_AE_YYYYMM_csv.csv` and `Contratos_registrados_por_AE_YYYYMM_csv.csv`) |
-| **National Catalogue** | `https://datos.gob.es/` |
+| **Optional AE CSV Discovery** | `https://datos.gob.es/apidata/catalog/dataset/publisher/EA0041513` (CNAE-09 economic-activity CSVs when requested explicitly via `--sepe-url` or `discover_official_ae_csv_urls`) |
 | **Direct Resource Prefix** | `https://sede.sepe.gob.es/es/portaltrabaja/resources/sede/datos_abiertos/datos` |
-| **Cadence** | Monthly (`YYYY-MM`) |
-| **Supported Formats** | CSV (`utf-8-sig`, `utf-8`, `latin-1`, `cp1252`; `;` / `,` / `\t`) and `.xlsx` |
+| **5-Year Selection Strategy** | Latest `window_years` complete December releases (`FINAL`, e.g., `2021-12`–`2025-12`) plus the latest published month of any newer partial year (`INCOMPLETE`, e.g., `2026-11*`). |
+| **Supported Formats** | BIFF8 `.xls` (pure-Python stdlib parser, zero extra deps), `.xlsx`, and CSV (`utf-8-sig`, `utf-8`, `latin-1`, `cp1252`; `;` / `,` / `\t`). |
 
 **Taxonomy Filters (Strictly Separated):**
-- **`ict_specialists_isco` (CNO-11 occupations):** prefixes `271`, `272`, `381`, `382`.
+- **`ict_specialists_isco` (CNO-11 occupations across all sectors):** subgroups `27` (*PROF. TECNOLOGÍAS DE LA INFORMACIÓN*) and `38` (*TÉC. TECNOLOG. INFORMAC. Y COMUNICACIONES (TIC)*) read strictly from occupation sheets `1.3` and `2.3A` (excluding CNAE rows with numeric codes `27`/`38`). Legacy CSV inputs also match CNO-11 prefixes `271`, `272`, `381`, `382`.
 - **`it_sector_nace_j62` (CNAE-09 activities):** divisions `62`, `63`.
 
 **Statistical Caveats:**
-- **Registered vs. Survey Unemployment:** SEPE counts people officially registered at public employment offices (*paro registrado*), which differs methodologically from ILO/EPA survey unemployment published by INE and Eurostat.
-- **Incomplete Years:** Any calendar year with fewer than 12 observed months is tagged `incomplete` and excluded from complete-year annual totals.
+- **Registered vs. Survey Unemployment:** SEPE counts people officially registered at public employment offices (*paro registrado*), which differs methodologically from ILO/EPA survey unemployment published by INE and Eurostat. Note that INE EPA table `65247` only disaggregates unemployment to 1-digit major groups, so SEPE is the official source for CNO-11 `27`/`38` unemployment.
+- **Incomplete YTD Releases:** Any SEPE snapshot with `month < 12` (e.g., `2026-11`) is tagged `incomplete`, rendered with `*` and hollow/dashed SVG bars, and excluded from full-year YoY `%` and CAGR `%`.
 
 ---
 

@@ -1,0 +1,42 @@
+[
+  {
+    "COD": "EPA65134_CNO27_ABS",
+    "Nombre": "Ocupados. Total Nacional. Ambos sexos. Profesionales de las tecnologías de la información. Valor absoluto.",
+    "Data": [
+      {"Anyo": 2022, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 240.1, "FK_TipoDato": 1},
+      {"Anyo": 2023, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 265.4, "FK_TipoDato": 1},
+      {"Anyo": 2024, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 288.0, "FK_TipoDato": 1},
+      {"Anyo": 2025, "FK_Periodo": 21, "T3_Periodo": "T3", "Valor": 300.5, "FK_TipoDato": 1},
+      {"Anyo": 2025, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 309.2, "FK_TipoDato": 1},
+      {"Anyo": 2026, "FK_Periodo": 21, "T3_Periodo": "T3", "Valor": 321.2, "FK_TipoDato": 1}
+    ]
+  },
+  {
+    "COD": "EPA65134_CNO38_ABS",
+    "Nombre": "Ocupados. Total Nacional. Ambos sexos. Técnicos de las tecnologías de la información y las comunicaciones (TIC). Valor absoluto.",
+    "Data": [
+      {"Anyo": 2022, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 360.3, "FK_TipoDato": 1},
+      {"Anyo": 2023, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 391.2, "FK_TipoDato": 1},
+      {"Anyo": 2024, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 418.7, "FK_TipoDato": 1},
+      {"Anyo": 2025, "FK_Periodo": 21, "T3_Periodo": "T3", "Valor": 438.4, "FK_TipoDato": 1},
+      {"Anyo": 2025, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 445.0, "FK_TipoDato": 1},
+      {"Anyo": 2026, "FK_Periodo": 21, "T3_Periodo": "T3", "Valor": 459.2, "FK_TipoDato": 1}
+    ]
+  },
+  {
+    "COD": "EPA65134_CNO27_PCT",
+    "Nombre": "Ocupados. Total Nacional. Ambos sexos. Profesionales de las tecnologías de la información. Porcentaje.",
+    "Data": [
+      {"Anyo": 2025, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 1.4, "FK_TipoDato": 1},
+      {"Anyo": 2026, "FK_Periodo": 21, "T3_Periodo": "T3", "Valor": 1.5, "FK_TipoDato": 1}
+    ]
+  },
+  {
+    "COD": "EPA65134_CNO38_PCT",
+    "Nombre": "Ocupados. Total Nacional. Ambos sexos. Técnicos de las tecnologías de la información y las comunicaciones (TIC). Porcentaje.",
+    "Data": [
+      {"Anyo": 2025, "FK_Periodo": 22, "T3_Periodo": "T4", "Valor": 2.0, "FK_TipoDato": 1},
+      {"Anyo": 2026, "FK_Periodo": 21, "T3_Periodo": "T3", "Valor": 2.1, "FK_TipoDato": 1}
+    ]
+  }
+]

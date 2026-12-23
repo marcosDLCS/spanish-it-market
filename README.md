@@ -3,7 +3,7 @@
 > Python CLI tool and reporting engine analyzing the **last 5 years of IT labour-market evolution in Spain vs. Europe**, backed exclusively by official public datasets from **INE**, **SEPE (Datos del Paro)**, and **Eurostat**.
 
 [![Python](https://img.shields.io/badge/Python-3.14+-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
-[![Version](https://img.shields.io/badge/version-2026.12.011-blue.svg)](pyproject.toml)
+[![Version](https://img.shields.io/badge/version-2026.12.012-blue.svg)](pyproject.toml)
 [![CLI Framework](https://img.shields.io/badge/CLI-Typer-009688?style=flat)](https://typer.tiangolo.com/)
 [![Terminal UI](https://img.shields.io/badge/UI-Rich-E9573F?style=flat)](https://rich.readthedocs.io/)
 [![Code Style: Ruff](https://img.shields.io/badge/Code%20Style-Ruff-000000?style=flat&logo=ruff&logoColor=white)](https://astral.sh/ruff)
@@ -38,9 +38,9 @@ pip install -e ".[dev]"
 
 ### 2. Fetch, Audit, and Report
 ```bash
-sim fetch                          # Download INE (direct API) + Eurostat into .input/
+sim fetch                          # Download INE EPA 65134 + SEPE 5y .xls + Eurostat
 sim fetch --ine-mcp                # Optional: fetch INE via es-ine/mcp adapter
-sim fetch --sepe-url <HTTPS_URL>   # Optional: download official SEPE CSV/XLSX
+sim fetch --sepe-url <HTTPS_URL>   # Optional: override SEPE with explicit CSV/XLSX URL
 sim doctor                         # Verify SHA-256 checksums, schemas, and staleness
 sim report                         # Render 80-col summary + export .output/ HTML report
 ```

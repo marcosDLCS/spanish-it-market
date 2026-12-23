@@ -51,8 +51,8 @@ def test_fetch_service_runs_all_sources_and_writes_manifest(tmp_path: Path) -> N
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.host == "servicios.ine.es":
             return httpx.Response(200, json=ine_payload)
-        if request.url.host == "datos.gob.es":
-            return httpx.Response(200, json={"result": {"items": []}})
+        if request.url.host == "www.sepe.es":
+            return httpx.Response(200, text="<html></html>")
         return httpx.Response(200, json=eurostat_payload)
 
     service = _make_service(OfficialHttpClient(transport=httpx.MockTransport(handler)))
@@ -126,7 +126,7 @@ def test_fetch_service_cleans_stale_input_before_fetching(tmp_path: Path) -> Non
     assert not stale_file.exists()
     assert summary.manifest is not None
     assert len(summary.manifest.entries) == 1
-    assert summary.manifest.entries[0].dataset_id == "65123"
+    assert summary.manifest.entries[0].dataset_id == "65134"
     assert ManifestManager(tmp_path).verify() == []
 
 

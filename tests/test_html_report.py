@@ -126,3 +126,53 @@ def test_html_report_wcag_controls_landmarks_and_details(tmp_path: Path) -> None
     assert 'class="ext-link"' in html_en
     assert "ec.europa.eu" in html_en
     assert "www.ine.es" in html_en
+
+
+def test_html_report_humanizes_sepe_monthly_headings_and_avoids_dashed_bars(
+    tmp_path: Path,
+) -> None:
+    now = datetime(2026, 12, 23, 18, 0, tzinfo=UTC)
+    input_dir = tmp_path / ".input"
+    manager = ManifestManager(input_dir)
+    sepe_cnae_csv = (
+        '"AA.EE. División";;"Indicadores";"EST: Contratos Hombres";"EST: Contratos Mujeres"\n'
+        '"62";"Programación informática";;"500";"300"\n'
+    ).encode("latin-1")
+    sepe_cno_csv = (
+        "Código mes;CNO;Total Paro Registrado\n202611;2711 Analistas de sistemas;1200\n"
+    ).encode("latin-1")
+    m1 = manager.write_snapshot(
+        source=DataSource.SEPE,
+        filename="Contratos_registrados_por_AE_202611_csv.csv",
+        raw_bytes=sepe_cnae_csv,
+        dataset_id="contratos_registrados_por_ae_202611_csv",
+        title="SEPE AE 2026-11",
+        taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
+        official_url="https://sede.sepe.gob.es/portalSede/datos-abiertos/catalogo-de-datos-del-SEPE.html",
+        api_url="https://sede.sepe.gob.es/es/portaltrabaja/resources/sede/datos_abiertos/datos/Contratos_registrados_por_AE_202611_csv.csv",
+        retrieved_at=now,
+    )
+    m2 = manager.write_snapshot(
+        source=DataSource.SEPE,
+        filename="paro_cno11_it.csv",
+        raw_bytes=sepe_cno_csv,
+        dataset_id="paro_cno11_it",
+        title="SEPE CNO-11",
+        taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+        official_url="https://sede.sepe.gob.es/portalSede/datos-abiertos/catalogo-de-datos-del-SEPE.html",
+        api_url="https://sede.sepe.gob.es/es/portaltrabaja/resources/sede/datos_abiertos/datos/paro_cno11_it.csv",
+        retrieved_at=now,
+    )
+    manager.save_entries([m1, m2])
+    curated = MarketCurator(window_years=5).curate(input_dir, tmp_path / ".curated")
+
+    html_es = generate_html_report(curated, lang="es")
+    assert not re.search(r">[^<]*sepe_cnae09_contratos_registrados", html_es)
+    assert not re.search(r">[^<]*sepe_cno11_paro_registrado", html_es)
+    assert not re.search(r"<h3[^>]*>sepe_", html_es)
+    assert "Contratos Registrados — Sector TI (CNAE-09 62–63, mensual)" in html_es
+    assert "Paro Registrado — Ocupaciones TIC (CNO-11, mensual)" in html_es
+    assert '<pattern id="pat-inc-monthly-' in html_es
+    assert not re.search(r"<rect\b[^>]*stroke-dasharray=", html_es)
+    assert "TAXONOMY:" not in html_es
+    assert "TAXONOMÍA:" not in html_es

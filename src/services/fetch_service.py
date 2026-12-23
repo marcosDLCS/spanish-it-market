@@ -11,7 +11,7 @@ from src.domain.exceptions import ValidationError
 from src.domain.models import MarketIndicator, ProvenanceManifest, SourceMetadata
 from src.domain.sources import DataSource
 from src.ingestion.eurostat import EurostatClient
-from src.ingestion.ine_api import INE_EPA_BRANCH_TABLE_ID, IneApiClient
+from src.ingestion.ine_api import INE_EPA_OCCUPATION_TABLE_ID, IneApiClient
 from src.ingestion.ine_mcp import IneMcpClient
 from src.ingestion.manifest import ManifestManager
 from src.ingestion.sepe import SepeClient
@@ -68,7 +68,7 @@ class FetchService:
         use_ine_mcp: bool = False,
         ine_mcp_url: str | None = None,
         ine_mcp_command: str = "uvx ine-mcp",
-        ine_table_id: str = INE_EPA_BRANCH_TABLE_ID,
+        ine_table_id: str = INE_EPA_OCCUPATION_TABLE_ID,
         sepe_urls: Sequence[str] = (),
     ) -> FetchSummary:
         """Fetch selected official sources and persist merged ``.input/manifest.json``."""
@@ -115,14 +115,13 @@ class FetchService:
                     window_years=window_years,
                 )
                 if not sepe_pairs:
-                    discovered_urls = self._sepe.discover_official_ae_csv_urls(
+                    discovered_refs = self._sepe.discover_official_occupation_xls_urls(
                         window_years=window_years
                     )
-                    if discovered_urls:
-                        sepe_pairs = self._sepe.fetch_from_urls(
+                    if discovered_refs:
+                        sepe_pairs = self._sepe.fetch_occupation_workbooks(
                             input_dir,
-                            discovered_urls,
-                            window_years=window_years,
+                            discovered_refs,
                         )
             if sepe_pairs:
                 for meta, indicators in sepe_pairs:

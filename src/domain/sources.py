@@ -86,7 +86,14 @@ EU27_MEMBER_CODES: Final[tuple[str, ...]] = (
 )
 
 SEPE_IT_CNO11_PREFIXES: Final[tuple[str, ...]] = ("271", "272", "381", "382")
+SEPE_IT_CNO11_SUBGROUPS: Final[tuple[str, ...]] = ("27", "38")
 SEPE_IT_CNAE09_DIVISIONS: Final[tuple[str, ...]] = ("62", "63")
+SEPE_EMPLEO_INDEX_URL: Final[str] = (
+    "https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas/empleo/estadisticas-nuevas.html"
+)
+SEPE_CONTRATOS_INDEX_URL: Final[str] = (
+    "https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas/contratos/estadisticas-nuevas.html"
+)
 SEPE_DATOS_GOB_CATALOG_URL: Final[str] = (
     "https://datos.gob.es/apidata/catalog/dataset/publisher/EA0041513"
 )
@@ -132,6 +139,19 @@ class DatasetDescriptor:
 
 
 OFFICIAL_DATASETS: Final[dict[str, DatasetDescriptor]] = {
+    "ine_epa_65134": DatasetDescriptor(
+        source=DataSource.INE,
+        dataset_id="65134",
+        title="INE EPA — Employed persons by sex and occupation (CNO-11 27 & 38 ICT)",
+        taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+        frequency=PeriodFrequency.QUARTERLY,
+        official_url="https://www.ine.es/jaxiT3/Tabla.htm?t=65134",
+        api_url="https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65134",
+        description=(
+            "Primary 5-year quarterly Labour Force Survey (EPA) employment by CNO-11 occupation "
+            "across all economic sectors (subgroups 27 ICT professionals and 38 ICT technicians)."
+        ),
+    ),
     "ine_epa_65123": DatasetDescriptor(
         source=DataSource.INE,
         dataset_id="65123",
@@ -141,7 +161,7 @@ OFFICIAL_DATASETS: Final[dict[str, DatasetDescriptor]] = {
         official_url="https://www.ine.es/jaxiT3/Tabla.htm?t=65123",
         api_url="https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65123",
         description=(
-            "Primary 5-year quarterly Labour Force Survey (EPA) employment by CNAE-2009 economic "
+            "Optional quarterly Labour Force Survey (EPA) employment by CNAE-2009 economic "
             "activity branch (Section J: Information and communications / Division 62)."
         ),
     ),
@@ -161,14 +181,15 @@ OFFICIAL_DATASETS: Final[dict[str, DatasetDescriptor]] = {
     "sepe_paro_cno11": DatasetDescriptor(
         source=DataSource.SEPE,
         dataset_id="paro_cno11_it",
-        title="SEPE Datos del Paro — IT occupations (CNO-11 271/272/381/382)",
+        title="SEPE Datos del Paro — ICT occupations across all sectors (CNO-11 27 & 38)",
         taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
         frequency=PeriodFrequency.MONTHLY,
-        official_url="https://sede.sepe.gob.es/portalSede/datos-abiertos/catalogo-de-datos-del-SEPE.html",
-        api_url="https://sede.sepe.gob.es/es/portaltrabaja/resources/sede/datos_abiertos/datos",
+        official_url=SEPE_EMPLEO_INDEX_URL,
+        api_url=SEPE_CONTRATOS_INDEX_URL,
         description=(
-            "Monthly registered unemployment and hiring records filtered to IT occupations "
-            "under CNO-11 prefixes 271, 272, 381, and 382."
+            "Official SEPE statistical workbooks (.xls) reporting registered unemployment (Sheet 1.3) "
+            "and cumulative registered contracts (Sheet 2.3A) for CNO-11 ICT subgroups 27 and 38 "
+            "across all economic sectors."
         ),
     ),
     "sepe_paro_cnae09": DatasetDescriptor(

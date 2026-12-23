@@ -10,6 +10,11 @@ from urllib.parse import urljoin
 
 import httpx
 
+try:
+    import certifi
+except ImportError:  # pragma: no cover - certifi is a transitive dependency of httpx
+    certifi = None  # type: ignore[assignment]
+
 from src.domain.exceptions import IngestionError
 from src.domain.sources import validate_official_https_url
 
@@ -66,9 +71,13 @@ class OfficialHttpClient:
         self._user_agent = user_agent
 
     def _build_client(self) -> httpx.Client:
+        verify: bool | str = True
+        if self._transport is None and certifi is not None:
+            verify = certifi.where()
         return httpx.Client(
             transport=self._transport,
             timeout=self._timeout,
+            verify=verify,
             follow_redirects=False,
             headers={"User-Agent": self._user_agent, "Accept": "application/json, text/csv, */*"},
         )

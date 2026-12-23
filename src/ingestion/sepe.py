@@ -1,4 +1,4 @@
-"""SEPE Datos del Paro CSV/XLSX parser, catalog discovery, and HTTPS downloader."""
+"""SEPE Datos del Paro CSV/XLSX/XLS parser, catalog discovery, and HTTPS downloader."""
 
 from __future__ import annotations
 
@@ -8,18 +8,23 @@ import json
 import re
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
+from urllib.parse import urljoin
 
 import openpyxl
 
 from src.domain.exceptions import IngestionError, ValidationError
 from src.domain.models import MarketIndicator, SourceMetadata, TimeSeriesPoint
 from src.domain.sources import (
+    SEPE_CONTRATOS_INDEX_URL,
     SEPE_DATOS_GOB_CATALOG_URL,
+    SEPE_EMPLEO_INDEX_URL,
     SEPE_IT_CNAE09_DIVISIONS,
     SEPE_IT_CNO11_PREFIXES,
+    SEPE_IT_CNO11_SUBGROUPS,
     SPAIN_GEO_CODE,
     DataSource,
     PeriodFrequency,
@@ -29,6 +34,7 @@ from src.domain.sources import (
 )
 from src.ingestion.http import OfficialHttpClient
 from src.ingestion.manifest import ManifestManager
+from src.ingestion.xls_reader import list_xls_sheet_names, read_xls_sheet_rows
 
 SEPE_OPEN_DATA_PORTAL: Final[str] = (
     "https://sede.sepe.gob.es/portalSede/datos-abiertos/catalogo-de-datos-del-SEPE.html"
@@ -56,7 +62,23 @@ _SPANISH_MONTHS: Final[dict[str, int]] = {
 }
 _PERIOD_YM_RE = re.compile(r"(\d{4})[-/_]?(\d{2})")
 _FILENAME_YM_RE = re.compile(r"_((?:20)\d{2})(0[1-9]|1[0-2])(?:_|\.)")
+_OCCUPATION_XLS_NAME_RE = re.compile(r"sepe_(empleo|contratos)_((?:20)\d{2})_(0[1-9]|1[0-2])", re.I)
+_HREF_RE = re.compile(r"""href=["']([^"']+)["']""", re.IGNORECASE)
+_MONTHLY_PAGE_RE = re.compile(r"/(20\d{2})/([a-zñáéíóú]+)\.html$", re.IGNORECASE)
+_EMPLEO_XLS_RE = re.compile(r"estad.*empleo.*\.xls$", re.IGNORECASE)
+_CONTRATOS_ACUM_XLS_RE = re.compile(r"estad.*contratos.*acum.*\.xls$", re.IGNORECASE)
 _CODE_DIGITS_RE = re.compile(r"(\d{2,4})")
+
+
+@dataclass(frozen=True)
+class SepeOccupationWorkbookRef:
+    """Verified reference to an official SEPE monthly statistical .xls workbook."""
+
+    kind: str  # "empleo" or "contratos"
+    year: int
+    month: int
+    page_url: str
+    xls_url: str
 
 
 def _normalize_header(value: str) -> str:
@@ -405,11 +427,294 @@ def _extract_dataset_title(item: Mapping[str, object]) -> str:
     return str(title)
 
 
+def _infer_occupation_xls_meta(
+    raw_bytes: bytes,
+    filename: str,
+    metadata: SourceMetadata,
+) -> tuple[str, int, int]:
+    """Infer ('empleo'|'contratos', year, month) from filename, dataset_id, or sheets."""
+    for candidate in (filename, metadata.dataset_id):
+        match = _OCCUPATION_XLS_NAME_RE.search(candidate)
+        if match:
+            return match.group(1).lower(), int(match.group(2)), int(match.group(3))
+
+    sheets = [s.strip().upper() for s in list_xls_sheet_names(raw_bytes)]
+    kind = "contratos" if "2.3A" in sheets and "1.3" not in sheets else "empleo"
+    ym = _extract_filename_period(filename) or _parse_year_month(filename)
+    if ym is None:
+        return kind, metadata.retrieved_at.year, metadata.retrieved_at.month
+    return kind, ym[0], ym[1]
+
+
+def _find_xls_value_column(rows: Sequence[Sequence[str | float]], kind: str) -> int:
+    """Locate PARADOS (Sheet 1.3) or TOTAL (Sheet 2.3A) column index from header rows."""
+    header_window = rows[:15]
+    # Exact match pass avoids matching title banner rows containing "TOTAL" or "PARADOS".
+    for row in header_window:
+        normalized_cells = [_normalize_header(str(c)) for c in row]
+        target = "parados" if kind == "empleo" else "total"
+        for idx, text in enumerate(normalized_cells):
+            if text == target:
+                return idx
+    for row in header_window:
+        normalized_cells = [_normalize_header(str(c)) for c in row]
+        if kind == "empleo":
+            for idx, text in enumerate(normalized_cells):
+                if "parados" in text and "no parados" not in text:
+                    return idx
+        else:
+            for idx, text in enumerate(normalized_cells):
+                if (
+                    "total" in text
+                    and "inicial" not in text
+                    and "indefin" not in text
+                    and "tempor" not in text
+                ):
+                    return idx
+    raise IngestionError(f"Could not locate value column in SEPE '{kind}' occupation worksheet.")
+
+
+def parse_sepe_occupation_xls(
+    raw_bytes: bytes,
+    filename: str,
+    metadata: SourceMetadata,
+) -> list[MarketIndicator]:
+    """Parse CNO-11 ICT subgroups 27 & 38 from an official SEPE BIFF8 .xls workbook."""
+    kind, year, month = _infer_occupation_xls_meta(raw_bytes, filename, metadata)
+    if kind == "contratos":
+        sheet_name = "2.3A"
+        metric_key = "contratos_registrados"
+        unit = "CONTRACTS"
+        base_label = "SEPE registered contracts (CNO-11 ICT occupations)"
+    else:
+        sheet_name = "1.3"
+        metric_key = "paro_registrado"
+        unit = "PERSONS"
+        base_label = "SEPE registered unemployment (CNO-11 ICT occupations)"
+
+    rows = read_xls_sheet_rows(raw_bytes, sheet_name)
+    if not rows:
+        return []
+    value_col = _find_xls_value_column(rows, kind)
+
+    values_by_subgroup: dict[str, float] = {}
+    for row in rows:
+        if len(row) <= value_col:
+            continue
+        code_found = ""
+        row_text = ""
+        for col_idx in (0, 1):
+            if col_idx >= len(row):
+                continue
+            cell_str = str(row[col_idx]).strip()
+            if not cell_str:
+                continue
+            if not row_text:
+                row_text = _normalize_header(cell_str)
+            else:
+                row_text = f"{row_text} {_normalize_header(cell_str)}"
+            if not code_found:
+                candidate = _extract_leading_code(cell_str)
+                if candidate in SEPE_IT_CNO11_SUBGROUPS:
+                    code_found = candidate
+        if code_found not in SEPE_IT_CNO11_SUBGROUPS or "tecnolog" not in row_text:
+            continue
+        val = _parse_numeric(row[value_col])
+        if val is not None:
+            values_by_subgroup[code_found] = val
+
+    if not values_by_subgroup:
+        return []
+
+    period_str = f"{year:04d}-{month:02d}"
+    frequency = PeriodFrequency.ANNUAL if month == 12 else PeriodFrequency.MONTHLY
+    status = PeriodStatus.FINAL if month == 12 else PeriodStatus.INCOMPLETE
+
+    def _make_indicator(ind_id: str, label: str, val: float) -> MarketIndicator:
+        return MarketIndicator(
+            indicator_id=ind_id,
+            label=label,
+            taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+            frequency=frequency,
+            unit=unit,
+            points=(
+                TimeSeriesPoint(
+                    period=period_str,
+                    year=year,
+                    subperiod=month,
+                    frequency=frequency,
+                    geo=SPAIN_GEO_CODE,
+                    value=round(val, 2),
+                    unit=unit,
+                    status=status,
+                    taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+                ),
+            ),
+            source=metadata,
+        )
+
+    indicators: list[MarketIndicator] = []
+    for subgroup in SEPE_IT_CNO11_SUBGROUPS:
+        if subgroup in values_by_subgroup:
+            indicators.append(
+                _make_indicator(
+                    f"sepe_{metadata.dataset_id}_{metric_key}_cno{subgroup}",
+                    f"{base_label} — CNO-11 {subgroup}",
+                    values_by_subgroup[subgroup],
+                )
+            )
+    if all(sg in values_by_subgroup for sg in SEPE_IT_CNO11_SUBGROUPS):
+        total = sum(values_by_subgroup[sg] for sg in SEPE_IT_CNO11_SUBGROUPS)
+        indicators.append(
+            _make_indicator(
+                f"sepe_{metadata.dataset_id}_{metric_key}",
+                f"{base_label} — CNO-11 27+38",
+                total,
+            )
+        )
+    return indicators
+
+
+def _extract_monthly_pages(html_text: str, index_url: str) -> dict[tuple[int, int], str]:
+    """Extract (year, month) -> verified official monthly page URL pairs from SEPE HTML."""
+    pages: dict[tuple[int, int], str] = {}
+    for href in _HREF_RE.findall(html_text):
+        cleaned = href.strip()
+        match = _MONTHLY_PAGE_RE.search(cleaned.split("?", 1)[0])
+        if not match:
+            continue
+        year = int(match.group(1))
+        month_norm = _normalize_header(match.group(2))
+        month = _SPANISH_MONTHS.get(month_norm)
+        if month is None:
+            continue
+        full_url = urljoin(index_url, cleaned)
+        try:
+            validated = validate_official_https_url(full_url)
+        except ValidationError:
+            continue
+        pages[(year, month)] = validated
+    return pages
+
+
+def _select_target_periods(
+    available_periods: Sequence[tuple[int, int]],
+    *,
+    window_years: int,
+) -> list[tuple[int, int]]:
+    """Select latest `window_years` December releases plus latest month of any newer year."""
+    if not available_periods:
+        return []
+    dec_years = sorted({y for y, m in available_periods if m == 12})
+    selected: list[tuple[int, int]] = []
+    if dec_years:
+        target_dec = dec_years[-max(1, window_years) :]
+        selected.extend((y, 12) for y in target_dec)
+        max_dec_year = target_dec[-1]
+        newer = sorted(ym for ym in available_periods if ym[0] > max_dec_year)
+        if newer:
+            selected.append(newer[-1])
+    else:
+        selected.append(max(available_periods))
+    return sorted(set(selected))
+
+
+def _extract_workbook_xls_url(html_text: str, page_url: str, kind: str) -> str | None:
+    """Locate the official SEPE .xls workbook link inside a monthly statistics page."""
+    pattern = _EMPLEO_XLS_RE if kind == "empleo" else _CONTRATOS_ACUM_XLS_RE
+    for href in _HREF_RE.findall(html_text):
+        cleaned = href.strip()
+        path_only = cleaned.split("?", 1)[0]
+        filename = Path(path_only).name
+        if not pattern.search(filename):
+            continue
+        fname_lower = filename.lower()
+        if kind == "empleo" and any(
+            skip in fname_lower for skip in ("resumen", "provincia", "ccaa")
+        ):
+            continue
+        full_url = urljoin(page_url, cleaned)
+        try:
+            return validate_official_https_url(full_url)
+        except ValidationError:
+            continue
+    return None
+
+
 class SepeClient:
     """Client for discovering, downloading, and parsing official SEPE Datos del Paro datasets."""
 
     def __init__(self, http_client: OfficialHttpClient | None = None) -> None:
         self._http = http_client or OfficialHttpClient()
+
+    def discover_official_occupation_xls_urls(
+        self,
+        *,
+        window_years: int = 5,
+    ) -> list[SepeOccupationWorkbookRef]:
+        """Discover 5-year December + latest YTD official SEPE CNO-11 .xls workbooks."""
+        refs: list[SepeOccupationWorkbookRef] = []
+        for kind, index_url in (
+            ("empleo", SEPE_EMPLEO_INDEX_URL),
+            ("contratos", SEPE_CONTRATOS_INDEX_URL),
+        ):
+            index_payload = self._http.get(index_url, headers={"Accept": "text/html, */*"})
+            index_html = index_payload.content.decode("utf-8", errors="replace")
+            pages = _extract_monthly_pages(index_html, index_url)
+            targets = _select_target_periods(list(pages), window_years=window_years)
+            for year, month in targets:
+                page_url = pages[(year, month)]
+                page_payload = self._http.get(page_url, headers={"Accept": "text/html, */*"})
+                page_html = page_payload.content.decode("utf-8", errors="replace")
+                xls_url = _extract_workbook_xls_url(page_html, page_url, kind)
+                if xls_url is not None:
+                    refs.append(
+                        SepeOccupationWorkbookRef(
+                            kind=kind,
+                            year=year,
+                            month=month,
+                            page_url=page_url,
+                            xls_url=xls_url,
+                        )
+                    )
+        refs.sort(key=lambda r: (r.kind, r.year, r.month))
+        return refs
+
+    def fetch_occupation_workbooks(
+        self,
+        input_dir: Path,
+        refs: Sequence[SepeOccupationWorkbookRef],
+    ) -> list[tuple[SourceMetadata, list[MarketIndicator]]]:
+        """Download official SEPE .xls occupation workbooks untouched and parse CNO-11 27 & 38."""
+        manifest = ManifestManager(input_dir)
+        results: list[tuple[SourceMetadata, list[MarketIndicator]]] = []
+        for ref in refs:
+            payload = self._http.get(
+                ref.xls_url, headers={"Accept": "application/vnd.ms-excel, */*"}
+            )
+            filename = f"sepe_{ref.kind}_{ref.year:04d}_{ref.month:02d}.xls"
+            dataset_id = Path(filename).stem.lower()
+            scope_title = (
+                "registered unemployment (Sheet 1.3)"
+                if ref.kind == "empleo"
+                else "cumulative contracts (Sheet 2.3A)"
+            )
+            metadata = manifest.write_snapshot(
+                source=DataSource.SEPE,
+                filename=filename,
+                raw_bytes=payload.content,
+                dataset_id=dataset_id,
+                title=f"SEPE CNO-11 ICT {scope_title} — {ref.year:04d}-{ref.month:02d}",
+                taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+                official_url=ref.page_url,
+                api_url=payload.url,
+                retrieved_at=payload.retrieved_at,
+                http_status=payload.status_code,
+                transport="http",
+            )
+            indicators = parse_sepe_occupation_xls(payload.content, filename, metadata)
+            results.append((metadata, indicators))
+        return results
 
     def discover_official_ae_csv_urls(self, *, window_years: int = 5) -> list[str]:
         """Discover monthly SEPE economic-activity CSV URLs from datos.gob.es (EA0041513)."""
@@ -515,14 +820,19 @@ class SepeClient:
         manifest = ManifestManager(input_dir)
         results: list[tuple[SourceMetadata, list[MarketIndicator]]] = []
         for file_path in sorted(sepe_dir.iterdir()):
+            suffix = file_path.suffix.lower()
             if (
                 not file_path.is_file()
                 or file_path.name.startswith(".")
-                or file_path.suffix.lower() not in (".csv", ".xlsx", ".xlsm")
+                or suffix not in (".csv", ".xlsx", ".xlsm", ".xls")
             ):
                 continue
             raw_bytes = file_path.read_bytes()
-            taxonomy = _infer_taxonomy_from_file(file_path.name, raw_bytes)
+            taxonomy = (
+                TaxonomyScope.ICT_SPECIALISTS_ISCO
+                if suffix == ".xls"
+                else _infer_taxonomy_from_file(file_path.name, raw_bytes)
+            )
             dataset_id = file_path.stem.lower()
             metadata = manifest.write_snapshot(
                 source=DataSource.SEPE,
@@ -538,8 +848,12 @@ class SepeClient:
                 transport="local",
                 notes="Ingested from local official SEPE file in .input/sepe/.",
             )
-            indicators = _build_monthly_indicators(
-                raw_bytes, file_path.name, metadata, window_years=window_years
+            indicators = (
+                parse_sepe_occupation_xls(raw_bytes, file_path.name, metadata)
+                if suffix == ".xls"
+                else _build_monthly_indicators(
+                    raw_bytes, file_path.name, metadata, window_years=window_years
+                )
             )
             results.append((metadata, indicators))
         return results

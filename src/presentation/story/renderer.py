@@ -5,11 +5,13 @@ from __future__ import annotations
 from html import escape
 
 from src.curation.curator import CuratedDataset
-from src.domain.models import SourceMetadata
+from src.curation.metrics import MonthlyEvolutionSummary, SepeAnnualSnapshotSummary
+from src.domain.models import SourceMetadata, TimeSeriesPoint
 from src.domain.sources import DataSource, PeriodStatus
 from src.presentation.story.charts import (
     render_ine_quarterly_line_svg,
     render_peer_comparison_bar_svg,
+    render_sepe_annual_bar_svg,
     render_sepe_monthly_svg,
     render_spain_vs_eu27_line_svg,
 )
@@ -22,6 +24,13 @@ from src.presentation.views.common import (
     format_provenance_html,
 )
 from src.version import get_version
+
+_SEPE_MONTHLY_TITLE_KEYS: dict[str, str] = {
+    "sepe_cno11_paro_registrado": "sepe_title_cno_unemp",
+    "sepe_cno11_contratos_registrados": "sepe_title_cno_contracts",
+    "sepe_cnae09_paro_registrado": "sepe_title_cnae_unemp",
+    "sepe_cnae09_contratos_registrados": "sepe_title_cnae_contracts",
+}
 
 
 def _fmt(val: float | None, decimals: int = 1, suffix: str = "") -> str:
@@ -48,6 +57,171 @@ def _find_entry(
     return None
 
 
+def _status_pill_html(status: PeriodStatus | None, *, lang: str) -> str:
+    _, label = format_period_status_marker(status, lang=lang)
+    if status is PeriodStatus.FINAL:
+        cls = "status-pill status-final"
+    elif status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE):
+        cls = "status-pill status-partial"
+    else:
+        cls = "status-pill status-missing"
+    return f'<span class="{cls}">{escape(label)}</span>'
+
+
+def _resolve_sepe_monthly_heading(
+    indicator_id: str,
+    ui: dict[str, str],
+) -> tuple[str | None, str]:
+    """Return a clean human-readable bilingual heading for a SEPE monthly series."""
+    key = _SEPE_MONTHLY_TITLE_KEYS.get(indicator_id)
+    if key is not None and key in ui:
+        return key, ui[key]
+    lowered = indicator_id.lower()
+    if "cnae" in lowered and "contrato" in lowered:
+        return "sepe_title_cnae_contracts", ui["sepe_title_cnae_contracts"]
+    if "cnae" in lowered and "paro" in lowered:
+        return "sepe_title_cnae_unemp", ui["sepe_title_cnae_unemp"]
+    if "cno" in lowered and "contrato" in lowered:
+        return "sepe_title_cno_contracts", ui["sepe_title_cno_contracts"]
+    if "cno" in lowered and "paro" in lowered:
+        return "sepe_title_cno_unemp", ui["sepe_title_cno_unemp"]
+    humanized = indicator_id.replace("_", " ").strip().title()
+    return None, f"SEPE — {humanized}"
+
+
+def _render_bar_legend_html(ui: dict[str, str], accent_var: str) -> str:
+    return (
+        '<div class="legend">'
+        f'<span><i class="legend-bar-swatch" style="background:{accent_var}"></i>'
+        f'<span data-i18n="legend_bar_final">{escape(ui["legend_bar_final"])}</span></span>'
+        '<span><i class="legend-bar-swatch legend-bar-hatch"></i>'
+        f'<span data-i18n="legend_bar_partial">{escape(ui["legend_bar_partial"])}</span></span>'
+        "</div>"
+    )
+
+
+def _render_cno_breakdown_details(
+    *,
+    summary_key: str,
+    ui: dict[str, str],
+    lang: str,
+    total_points: tuple[TimeSeriesPoint, ...],
+    cno27_points: tuple[TimeSeriesPoint, ...],
+    cno38_points: tuple[TimeSeriesPoint, ...],
+    decimals: int,
+    suffix: str,
+) -> str:
+    map_27 = {p.period: p for p in cno27_points}
+    map_38 = {p.period: p for p in cno38_points}
+    rows_html = ""
+    for pt in total_points:
+        p27 = map_27.get(pt.period)
+        p38 = map_38.get(pt.period)
+        mark = "*" if pt.status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE) else ""
+        rows_html += (
+            f'<tr><td class="mono">{escape(pt.period)}</td>'
+            f'<td class="num">{escape(_fmt(p27.value, decimals, suffix) if p27 else "—")}</td>'
+            f'<td class="num">{escape(_fmt(p38.value, decimals, suffix) if p38 else "—")}</td>'
+            f'<td class="num">{escape(_fmt(pt.value, decimals, suffix) + mark)}</td>'
+            f"<td>{_status_pill_html(pt.status, lang=lang)}</td></tr>"
+        )
+    return (
+        f'<details class="data-details">'
+        f'<summary data-i18n="{summary_key}">{escape(ui[summary_key])}</summary>'
+        f'<div class="table-wrap"><table class="data-table"><thead><tr>'
+        f'<th data-i18n="col_period">{escape(ui["col_period"])}</th>'
+        f'<th class="num" data-i18n="col_cno27">{escape(ui["col_cno27"])}</th>'
+        f'<th class="num" data-i18n="col_cno38">{escape(ui["col_cno38"])}</th>'
+        f'<th class="num" data-i18n="col_total_tic">{escape(ui["col_total_tic"])}</th>'
+        f'<th data-i18n="col_status">{escape(ui["col_status"])}</th>'
+        f"</tr></thead><tbody>{rows_html}</tbody></table></div></details>"
+    )
+
+
+def _render_sepe_annual_block(
+    summary: SepeAnnualSnapshotSummary,
+    *,
+    heading_key: str,
+    details_key: str,
+    ui: dict[str, str],
+    lang: str,
+    accent_var: str,
+) -> str:
+    pills: list[str] = []
+    if summary.latest_period:
+        pills.append(f'<span class="meta-pill">{escape(summary.latest_period)}</span>')
+    if summary.yoy_pct is not None and summary.latest_final_year is not None:
+        pills.append(
+            f'<span class="meta-pill">YoY {summary.latest_final_year}: '
+            f"{escape(_fmt_signed(summary.yoy_pct, 1, '%'))}</span>"
+        )
+    if summary.cagr_pct is not None:
+        pills.append(
+            f'<span class="meta-pill">CAGR: {escape(_fmt_signed(summary.cagr_pct, 1, "%"))}</span>'
+        )
+    pills_html = f'<div class="meta-pills">{"".join(pills)}</div>' if pills else ""
+    svg = render_sepe_annual_bar_svg(
+        summary,
+        title=ui[heading_key],
+        desc=ui["ch4_ict_note"],
+        accent_var=accent_var,
+    )
+    details = _render_cno_breakdown_details(
+        summary_key=details_key,
+        ui=ui,
+        lang=lang,
+        total_points=summary.points,
+        cno27_points=summary.cno27_points,
+        cno38_points=summary.cno38_points,
+        decimals=0,
+        suffix="",
+    )
+    return (
+        '<div class="chart-card">'
+        '<div class="chart-card-header">'
+        f'<h3 data-i18n="{heading_key}">{escape(ui[heading_key])}</h3>'
+        f"{pills_html}"
+        "</div>"
+        f'<div class="chart-wrap">{svg}</div>'
+        f"{_render_bar_legend_html(ui, accent_var)}"
+        f"{details}"
+        "</div>"
+    )
+
+
+def _render_sepe_monthly_block(
+    summary: MonthlyEvolutionSummary,
+    *,
+    ui: dict[str, str],
+) -> str:
+    i18n_key, title = _resolve_sepe_monthly_heading(summary.indicator_id, ui)
+    accent_var = (
+        "var(--accent-eu)" if "contrato" in summary.indicator_id.lower() else "var(--accent-es)"
+    )
+    data_attr = f' data-i18n="{i18n_key}"' if i18n_key else ""
+    pills_html = (
+        f'<div class="meta-pills"><span class="meta-pill">{escape(summary.latest_period)}</span></div>'
+        if summary.latest_period
+        else ""
+    )
+    svg = render_sepe_monthly_svg(
+        summary,
+        title=title,
+        desc=f"{title} ({summary.unit}).",
+        accent_var=accent_var,
+    )
+    return (
+        '<div class="chart-card">'
+        '<div class="chart-card-header">'
+        f"<h3{data_attr}>{escape(title)}</h3>"
+        f"{pills_html}"
+        "</div>"
+        f'<div class="chart-wrap">{svg}</div>'
+        f"{_render_bar_legend_html(ui, accent_var)}"
+        "</div>"
+    )
+
+
 def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
     """Render a 100% self-contained bilingual WCAG 2.1 AA single-page HTML report."""
     active_lang = "es" if lang.lower().startswith("es") else "en"
@@ -58,7 +232,10 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
     ict_es = curated.ict_share_spain
     ict_eu = curated.ict_share_eu27
     ict_rank = curated.ict_share_ranking
-    ine_q = curated.sector_ine_quarterly
+    ine_ict = curated.ine_ict_quarterly
+    ine_sec = curated.sector_ine_quarterly
+    active_ine = ine_ict if ine_ict is not None else ine_sec
+    has_ine_ict = ine_ict is not None
 
     euro_ict_meta = _find_entry(curated, DataSource.EUROSTAT, "isoc_sks_itspt")
     euro_sec_meta = _find_entry(curated, DataSource.EUROSTAT, "lfsa_egan2")
@@ -79,14 +256,37 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         if ict_rank and ict_rank.spain_rank
         else "—"
     )
-    ine_kpi = _fmt(ine_q.latest_value, 1, "k") if ine_q else "—"
-    if ine_q and ine_q.latest_status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE):
+    ine_kpi = _fmt(active_ine.latest_value, 1, "k") if active_ine else "—"
+    if active_ine and active_ine.latest_status in (
+        PeriodStatus.PROVISIONAL,
+        PeriodStatus.INCOMPLETE,
+    ):
         ine_kpi += "*"
     ine_meta_txt = (
-        f"{ine_q.latest_period} · YoY: {_fmt_signed(ine_q.latest_yoy_pct, 2, '%')}"
-        if ine_q and ine_q.latest_period
+        f"{active_ine.latest_period} · YoY: {_fmt_signed(active_ine.latest_yoy_pct, 2, '%')}"
+        if active_ine and active_ine.latest_period
         else "—"
     )
+    ine_kpi_key = "kpi_ine_ict" if has_ine_ict else "kpi_ine_sector"
+
+    sepe_kpi_card_html = ""
+    if curated.sepe_cno_unemployment is not None:
+        su = curated.sepe_cno_unemployment
+        su_val = _fmt(su.latest_value, 0)
+        if su.latest_status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE):
+            su_val += "*"
+        su_meta = (
+            f"{su.latest_period} · YoY {su.latest_final_year}: {_fmt_signed(su.yoy_pct, 1, '%')}"
+            if su.latest_period and su.latest_final_year and su.yoy_pct is not None
+            else (su.latest_period or "—")
+        )
+        sepe_kpi_card_html = (
+            '<div class="kpi-card kpi-sepe">'
+            f'<div class="kpi-label" data-i18n="kpi_sepe_unemp">{escape(ui["kpi_sepe_unemp"])}</div>'
+            f'<div class="kpi-value">{escape(su_val)}</div>'
+            f'<div class="kpi-meta">{escape(su_meta)}</div>'
+            "</div>"
+        )
 
     ch1_svg = (
         render_spain_vs_eu27_line_svg(
@@ -108,21 +308,16 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         for period in sorted(set(es_by_p) | set(eu_by_p)):
             pe = es_by_p.get(period)
             pu = eu_by_p.get(period)
-            marker_e, label_e = format_period_status_marker(
-                pe.status if pe else None, lang=active_lang
-            )
+            marker_e, _ = format_period_status_marker(pe.status if pe else None, lang=active_lang)
             marker_u, _ = format_period_status_marker(pu.status if pu else None, lang=active_lang)
             es_txt = (_fmt(pe.value, 1, "%") + marker_e) if pe else "—"
             eu_txt = (_fmt(pu.value, 1, "%") + marker_u) if pu else "—"
-            _, fallback_status = format_period_status_marker(
-                pu.status if pu else None, lang=active_lang
-            )
-            status_txt = label_e if pe else fallback_status
+            row_status = pe.status if pe else (pu.status if pu else None)
             ch1_rows += (
                 f'<tr><td class="mono">{escape(period)}</td>'
                 f'<td class="num">{escape(es_txt)}</td>'
                 f'<td class="num">{escape(eu_txt)}</td>'
-                f"<td>{escape(status_txt)}</td></tr>"
+                f"<td>{_status_pill_html(row_status, lang=active_lang)}</td></tr>"
             )
         ch1_details_html = (
             f'<details class="data-details">'
@@ -154,7 +349,6 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
                 if row.geo == "ES"
                 else (' class="row-eu"' if row.geo == "EU27_2020" else "")
             )
-            flag_txt = row.status.value if row.status else "missing"
             val_txt = _fmt(row.value, 1, "%")
             if row.status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE):
                 val_txt += "*"
@@ -165,29 +359,55 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
                 f'<td class="num">{escape(_fmt_signed(row.gap_vs_spain, 2, " pp"))}</td>'
                 f'<td class="num">{escape(_fmt_signed(row.gap_vs_eu27, 2, " pp"))}</td>'
                 f'<td class="num">{f"#{row.rank}" if row.rank else "—"}</td>'
-                f"<td>{escape(flag_txt)}</td>"
+                f"<td>{_status_pill_html(row.status, lang=active_lang)}</td>"
                 "</tr>"
             )
 
+    ch3_title_key = "ch3_ict_title" if has_ine_ict else "ch3_title"
+    ch3_badge_key = "ch3_ict_badge" if has_ine_ict else "ch3_badge"
+    ch3_badge_cls = "badge badge-isco" if has_ine_ict else "badge badge-nace"
+    ch3_note_key = "ch3_ict_note" if has_ine_ict else "ch3_note"
+    nav_ch3_key = "nav_ch3_ict" if has_ine_ict else "nav_ch3"
+    nav_ch4_key = (
+        "nav_ch4_ict"
+        if (curated.sepe_cno_unemployment or curated.sepe_cno_contracts)
+        else "nav_ch4"
+    )
+
     ch3_svg = (
         render_ine_quarterly_line_svg(
-            ine_q.points,
-            title=ui["ch3_title"],
-            desc=ui["ch3_note"],
+            active_ine.points,
+            title=ui[ch3_title_key],
+            desc=ui[ch3_note_key],
             unit_suffix="k",
         )
-        if ine_q and ine_q.points
+        if active_ine and active_ine.points
         else f'<p class="kpi-meta" data-i18n="no_data">{escape(ui["no_data"])}</p>'
     )
 
     ch3_details_html = ""
-    if ine_q and ine_q.points:
+    if has_ine_ict and ine_ict and ine_ict.points:
+        ch3_details_html = _render_cno_breakdown_details(
+            summary_key="details_ch3_ict",
+            ui=ui,
+            lang=active_lang,
+            total_points=ine_ict.points,
+            cno27_points=curated.ine_ict_cno27_quarterly.points
+            if curated.ine_ict_cno27_quarterly
+            else (),
+            cno38_points=curated.ine_ict_cno38_quarterly.points
+            if curated.ine_ict_cno38_quarterly
+            else (),
+            decimals=1,
+            suffix="k",
+        )
+    elif ine_sec and ine_sec.points:
         ch3_rows = "".join(
             f'<tr><td class="mono">{escape(pt.period)}</td>'
             f'<td class="num">{escape(_fmt(pt.value, 1) + ("*" if pt.status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE) else ""))}</td>'
             f'<td class="mono">{escape(pt.unit)}</td>'
-            f"<td>{escape(pt.status.value)}</td></tr>"
-            for pt in ine_q.points
+            f"<td>{_status_pill_html(pt.status, lang=active_lang)}</td></tr>"
+            for pt in ine_sec.points
         )
         ch3_details_html = (
             f'<details class="data-details">'
@@ -200,23 +420,42 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
             f"</tr></thead><tbody>{ch3_rows}</tbody></table></div></details>"
         )
 
-    sepe_summaries = (*curated.sepe_cno_summaries, *curated.sepe_cnae_summaries)
-    if sepe_summaries:
-        sepe_blocks = "".join(
-            f'<h3>{escape(s.indicator_id)}</h3><div class="chart-wrap">'
-            + render_sepe_monthly_svg(
-                s,
-                title=f"SEPE {s.indicator_id}",
-                desc=f"Monthly SEPE observations ({s.unit}).",
+    sepe_annual_parts: list[str] = []
+    if curated.sepe_cno_unemployment is not None:
+        sepe_annual_parts.append(
+            _render_sepe_annual_block(
+                curated.sepe_cno_unemployment,
+                heading_key="ch4_unemp_heading",
+                details_key="details_ch4_unemp",
+                ui=ui,
+                lang=active_lang,
+                accent_var="var(--accent-es)",
             )
-            + "</div>"
-            for s in sepe_summaries
         )
+    if curated.sepe_cno_contracts is not None:
+        sepe_annual_parts.append(
+            _render_sepe_annual_block(
+                curated.sepe_cno_contracts,
+                heading_key="ch4_contracts_heading",
+                details_key="details_ch4_contracts",
+                ui=ui,
+                lang=active_lang,
+                accent_var="var(--accent-eu)",
+            )
+        )
+    sepe_summaries = (*curated.sepe_cno_summaries, *curated.sepe_cnae_summaries)
+    sepe_monthly_html = "".join(_render_sepe_monthly_block(s, ui=ui) for s in sepe_summaries)
+    if sepe_annual_parts or sepe_monthly_html:
+        note_html = (
+            f'<p class="chart-note" data-i18n="ch4_ict_note">{escape(ui["ch4_ict_note"])}</p>'
+            if sepe_annual_parts
+            else ""
+        )
+        sepe_blocks = note_html + "".join(sepe_annual_parts) + sepe_monthly_html
         sepe_sources = (
             format_provenance_html(sepe_entries[-1], lang=active_lang)
             + (
-                f'<p class="kpi-meta">{len(sepe_entries)} SEPE snapshot file(s) '
-                "verified individually in Chapter 5.</p>"
+                f'<p class="kpi-meta">{escape(ui["sepe_snapshots_note"].format(count=len(sepe_entries)))}</p>'
                 if len(sepe_entries) > 1
                 else ""
             )
@@ -279,34 +518,36 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
     <nav class="chapter-nav" aria-label="Report chapters">
       <a class="nav-pill" href="#ch1-heading" data-i18n="nav_ch1">{escape(ui["nav_ch1"])}</a>
       <a class="nav-pill" href="#ch2-heading" data-i18n="nav_ch2">{escape(ui["nav_ch2"])}</a>
-      <a class="nav-pill" href="#ch3-heading" data-i18n="nav_ch3">{escape(ui["nav_ch3"])}</a>
-      <a class="nav-pill" href="#ch4-heading" data-i18n="nav_ch4">{escape(ui["nav_ch4"])}</a>
+      <a class="nav-pill" href="#ch3-heading" data-i18n="{nav_ch3_key}">{escape(ui[nav_ch3_key])}</a>
+      <a class="nav-pill" href="#ch4-heading" data-i18n="{nav_ch4_key}">{escape(ui[nav_ch4_key])}</a>
       <a class="nav-pill" href="#ch5-heading" data-i18n="nav_ch5">{escape(ui["nav_ch5"])}</a>
     </nav>
     <article class="hero">
+      <div class="hero-eyebrow" data-i18n="hero_eyebrow">{escape(ui["hero_eyebrow"])}</div>
       <h1 data-i18n="hero_title">{escape(ui["hero_title"])}</h1>
       <p data-i18n="hero_subtitle">{escape(ui["hero_subtitle"])}</p>
       <div class="kpi-grid">
-        <div class="kpi-card">
+        <div class="kpi-card kpi-es">
           <div class="kpi-label" data-i18n="kpi_es_ict">{escape(ui["kpi_es_ict"])}</div>
           <div class="kpi-value">{escape(es_kpi_val)}</div>
           <div class="kpi-meta">{escape(es_kpi_meta)}</div>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card kpi-eu">
           <div class="kpi-label" data-i18n="kpi_eu_gap">{escape(ui["kpi_eu_gap"])}</div>
           <div class="kpi-value">{escape(gap_kpi)}</div>
           <div class="kpi-meta">{escape(f"EU-27: {_fmt(ict_eu.latest_value, 1, '%')}" if ict_eu else "—")}</div>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card kpi-rank">
           <div class="kpi-label" data-i18n="kpi_eu_rank">{escape(ui["kpi_eu_rank"])}</div>
           <div class="kpi-value">{escape(rank_kpi)}</div>
-          <div class="kpi-meta">{escape(f"Year {ict_rank.year}" if ict_rank and ict_rank.year else "—")}</div>
+          <div class="kpi-meta">{escape(f"{ui['meta_year_prefix']} {ict_rank.year}" if ict_rank and ict_rank.year else "—")}</div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-label" data-i18n="kpi_ine_sector">{escape(ui["kpi_ine_sector"])}</div>
+        <div class="kpi-card kpi-ine">
+          <div class="kpi-label" data-i18n="{ine_kpi_key}">{escape(ui[ine_kpi_key])}</div>
           <div class="kpi-value">{escape(ine_kpi)}</div>
           <div class="kpi-meta">{escape(ine_meta_txt)}</div>
         </div>
+        {sepe_kpi_card_html}
       </div>
     </article>
 
@@ -321,7 +562,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         <span><i class="legend-swatch" style="background:var(--accent-eu)"></i><span data-i18n="legend_eu">{escape(ui["legend_eu"])}</span></span>
         <span><i class="legend-swatch legend-hollow"></i><span data-i18n="legend_prov">{escape(ui["legend_prov"])}</span></span>
       </div>
-      <p class="kpi-meta" data-i18n="ch1_note">{escape(ui["ch1_note"])}</p>
+      <p class="chart-note" data-i18n="ch1_note">{escape(ui["ch1_note"])}</p>
       {ch1_details_html}
       {format_provenance_html(euro_ict_meta, lang=active_lang)}
     </section>
@@ -345,20 +586,20 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         </thead>
         <tbody>{peer_rows_html}</tbody>
       </table></div>
-      <p class="kpi-meta" data-i18n="ch2_note">{escape(ui["ch2_note"])}</p>
+      <p class="chart-note" data-i18n="ch2_note">{escape(ui["ch2_note"])}</p>
       {format_provenance_html(euro_ict_meta, lang=active_lang)}
     </section>
 
     <section class="chapter" aria-labelledby="ch3-heading">
       <div class="chapter-header">
-        <h2 id="ch3-heading" data-i18n="ch3_title">{escape(ui["ch3_title"])}</h2>
-        <span class="badge badge-nace" data-i18n="ch3_badge">{escape(ui["ch3_badge"])}</span>
+        <h2 id="ch3-heading" data-i18n="{ch3_title_key}">{escape(ui[ch3_title_key])}</h2>
+        <span class="{ch3_badge_cls}" data-i18n="{ch3_badge_key}">{escape(ui[ch3_badge_key])}</span>
       </div>
       <div class="chart-wrap">{ch3_svg}</div>
-      <p class="kpi-meta" data-i18n="ch3_note">{escape(ui["ch3_note"])}</p>
+      <p class="chart-note" data-i18n="{ch3_note_key}">{escape(ui[ch3_note_key])}</p>
       {ch3_details_html}
       {format_provenance_html(ine_meta, lang=active_lang)}
-      {format_provenance_html(euro_sec_meta, lang=active_lang)}
+      {"" if has_ine_ict else format_provenance_html(euro_sec_meta, lang=active_lang)}
     </section>
 
     <section class="chapter" aria-labelledby="ch4-heading">

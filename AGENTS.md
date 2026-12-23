@@ -8,8 +8,8 @@ Operational manual, domain reference, and architectural blueprint for autonomous
 
 `spanish-it-market` (`sim`) is a **Python CLI tool and reporting engine** that analyzes the **last 5 years of IT labour-market evolution in Spain and compares it against the European market**, backed exclusively by official public statistical sources:
 
-- **INE (Instituto Nacional de Estadística):** Direct Tempus3 JSON API by default, plus an optional `--ine-mcp` adapter compatible with [`es-ine/mcp`](https://github.com/es-ine/mcp) (e.g., EPA employment series for Section J / CNAE-09 62–63 and CNO-11 ICT occupations).
-- **SEPE (Datos del Paro):** Official registered unemployment and hiring datasets filtered to IT CNO-11 occupations and CNAE-09 62–63 activities.
+- **INE (Instituto Nacional de Estadística):** Direct Tempus3 JSON API by default, plus an optional `--ine-mcp` adapter compatible with [`es-ine/mcp`](https://github.com/es-ine/mcp) (primary EPA table `65134` for CNO-11 ICT occupations `27` & `38` across all sectors; optional Section J / CNAE-09 tables `65123` / `79281`).
+- **SEPE (Datos del Paro):** Official 5-year monthly statistical `.xls` workbooks (registered unemployment Sheet `1.3` and annual cumulative contracts Sheet `2.3A`) filtered to CNO-11 ICT subgroups `27` & `38` across all sectors, plus CSV/XLSX override support.
 - **Eurostat:** Official Dissemination JSON-stat API (`isoc_sks_itspt` ICT specialists and NACE Rev.2 Section J / J62 series) comparing Spain (`ES`) against the EU-27 average (`EU27_2020`), a curated peer group (`DE`, `FR`, `IT`, `NL`, `PL`, `IE`, `SE`, `PT`), and all 27 EU member states solely to compute Spain's exact EU-27 ranking.
 
 ### Core Deliverables
@@ -27,7 +27,7 @@ The codebase follows the layered architecture of `marcosDLCS/electricity-share-d
 - **Application Services (`src/services/`):** Workflow orchestrators (`fetch_service.py`, `doctor_service.py`, `report_service.py`) decoupling CLI presentation from ingestion, curation, and rendering.
 - **Domain Core (`src/domain/`):** Pure frozen dataclasses, taxonomy enums, citation models, and typed domain exceptions (`SimError` hierarchy in `exceptions.py`, `models.py`, `sources.py`).
 - **Configuration & Localization (`src/config.py`, `src/i18n.py`):** Persistent `.sim_config.json` settings and structured EN/ES localization registry with automated key-symmetry verification.
-- **Ingestion & Provenance (`src/ingestion/`):** Direct INE Tempus3 JSON client (`ine_api.py`), optional `--ine-mcp` adapter (`ine_mcp.py`), SEPE parser (`sepe.py`), Eurostat JSON-stat client (`eurostat.py`), SHA-256 manifest manager (`manifest.py`), and pre-flight auditor (`doctor.py`).
+- **Ingestion & Provenance (`src/ingestion/`):** Direct INE Tempus3 JSON client (`ine_api.py`), optional `--ine-mcp` adapter (`ine_mcp.py`), pure-Python BIFF8 `.xls` reader (`xls_reader.py`), SEPE parser & 5-year discovery (`sepe.py`), Eurostat JSON-stat client (`eurostat.py`), SHA-256 manifest manager (`manifest.py`), and pre-flight auditor (`doctor.py`).
 - **Curation & Metrics (`src/curation/`):** Non-destructive transformation pipeline (`curator.py`, `metrics.py`) computing 5-year evolution, YoY `%` deltas, CAGR, EU-27 gaps, peer comparisons, and EU-27 ranking into `.curated/`.
 - **Presentation (`src/presentation/`):** 80-column Rich views (`console.py`, `views/`), shared provenance citation formatter (`views/common.py`), and self-contained bilingual HTML storytelling report (`html_report.py`, `story/` with `styles.py`, `charts.py`, `renderer.py`, `scripts.py`, `i18n.py`).
 - **Security & Versioning (`src/security.py`, `src/version.py`):** Repository hygiene, secret/path scanner, tracked-data-folder guard (`--staged`, `--history`), and automated CalVer (`YYYY.MM.NNN`) manager.

@@ -21,9 +21,10 @@ from src.domain.sources import (
     validate_official_https_url,
 )
 from src.ingestion.ine_api import (
-    INE_EPA_BRANCH_TABLE_ID,
+    INE_EPA_OCCUPATION_TABLE_ID,
     INE_PORTAL_URL_TEMPLATE,
     parse_ine_epa_payload,
+    resolve_ine_taxonomy,
 )
 from src.ingestion.manifest import ManifestManager
 
@@ -223,12 +224,18 @@ class IneMcpClient:
     def fetch_table(
         self,
         input_dir: Path,
-        table_id: str = INE_EPA_BRANCH_TABLE_ID,
+        table_id: str = INE_EPA_OCCUPATION_TABLE_ID,
         window_years: int = 5,
         tv_filters: Sequence[str] = (),
-        taxonomy: TaxonomyScope = TaxonomyScope.IT_SECTOR_NACE_J62,
+        taxonomy: TaxonomyScope | None = None,
     ) -> tuple[SourceMetadata, list[MarketIndicator]]:
         """Invoke es-ine/mcp `ine_select_multiple_table_data` and persist raw response."""
+        resolved_taxonomy = resolve_ine_taxonomy(table_id, taxonomy)
+        scope_label = (
+            "EPA ICT occupations CNO-11"
+            if resolved_taxonomy is TaxonomyScope.ICT_SPECIALISTS_ISCO
+            else "EPA IT sector"
+        )
         arguments: dict[str, object] = {
             "requests": [
                 {
@@ -251,8 +258,8 @@ class IneMcpClient:
             filename=f"ine_mcp_table_{table_id}.json",
             raw_bytes=raw_bytes,
             dataset_id=table_id,
-            title=f"INE MCP table {table_id} (EPA IT sector)",
-            taxonomy=taxonomy,
+            title=f"INE MCP table {table_id} ({scope_label})",
+            taxonomy=resolved_taxonomy,
             official_url=official_url,
             api_url=api_ref,
             retrieved_at=datetime.now(UTC),

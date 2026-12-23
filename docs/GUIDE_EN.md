@@ -10,8 +10,8 @@ Practical, plain-language guide to installing **Spanish IT Market (`sim`)**, col
 
 `sim` analyzes the **last 5 years of IT labour-market evolution in Spain compared against Europe** using exclusively unaltered official public data from:
 
-- **INE** (*Instituto Nacional de Estadística*) — Quarterly Labour Force Survey (EPA), Section J / CNAE `62–63`.
-- **SEPE** (*Servicio Público de Empleo Estatal*) — Monthly *Datos del Paro* (registered unemployment & contracts).
+- **INE** (*Instituto Nacional de Estadística*) — Quarterly Labour Force Survey (EPA), table `65134` (CNO-11 ICT occupations `27` & `38` across all sectors).
+- **SEPE** (*Servicio Público de Empleo Estatal*) — 5-year *Datos del Paro* `.xls` workbooks (registered unemployment Sheet `1.3` & cumulative contracts Sheet `2.3A`, CNO-11 `27` & `38` across all sectors).
 - **Eurostat** — Annual EU-wide ICT specialists (`isoc_sks_itspt`) and NACE Rev.2 Section J employment (`lfsa_egan2`).
 
 Every metric, chart point, table cell, and conclusion in CLI and HTML outputs adheres to three rules:
@@ -72,7 +72,7 @@ sim report
 
 ## 4. INE Direct Tempus3 API vs. Optional `--ine-mcp` Adapter
 
-By default, `sim fetch` calls the official **INE Tempus3 JSON API** directly over HTTPS (`https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65123` — primary 5-year CNAE-2009 EPA series; companion CNAE-2025 table `79281` starts in 2026Q1). No extra server or account is required.
+By default, `sim fetch` calls the official **INE Tempus3 JSON API** directly over HTTPS (`https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65134` — primary 5-year quarterly EPA series for CNO-11 ICT occupations `27` & `38` across all sectors; sector-based CNAE tables `65123` / `79281` remain supported via API parameter). No extra server or account is required.
 
 If you prefer querying INE through the official open-source [`es-ine/mcp`](https://github.com/es-ine/mcp) server, pass `--ine-mcp`:
 
@@ -91,14 +91,19 @@ You can also persist this choice with `sim config --ine-mcp`. Regardless of tran
 
 ## 5. Ingesting SEPE Datos del Paro
 
-SEPE publishes monthly open-data CSV and Excel (`.xlsx`) datasets via its Sede Electrónica and `datos.gob.es` (publisher `EA0041513`). `sim fetch` automatically discovers monthly economic-activity CSVs (`Demandantes_empleo_por_AE_YYYYMM_csv.csv` and `Contratos_registrados_por_AE_YYYYMM_csv.csv`) when no explicit URL or local file is given. You can also supply them manually:
+SEPE publishes monthly official statistical workbooks (`.xls` BIFF8) on `www.sepe.es` and open-data CSV/XLSX files via its Sede Electrónica. When no explicit URL or local file is given, `sim fetch` automatically discovers the last 5 complete December workbooks plus the latest published YTD month for:
+
+- **Registered unemployment** (`ESTADISTICA-DE-EMPLEO.xls` / `ESTAD-STICA_DE_EMPLEO.xls`, Sheet `1.3`, column `PARADOS`, CNO-11 `27` & `38`).
+- **Cumulative registered contracts** (`ESTADISTICA_DE_CONTRATOS_ACUM.xls`, Sheet `2.3A`, column `TOTAL`, CNO-11 `27` & `38`).
+
+You can also supply files manually:
 
 1. **Direct allowlisted HTTPS download:**
    ```bash
    sim fetch --source sepe --sepe-url "https://sede.sepe.gob.es/es/portaltrabaja/resources/sede/datos_abiertos/datos/<FILE>.csv"
    ```
    Only HTTPS URLs hosted on official allowlisted domains (`sede.sepe.gob.es`, `www.sepe.es`, `datos.gob.es`) are accepted.
-2. **Local official snapshot:** Place downloaded official SEPE CSV/XLSX files into `.input/sepe/` and run `sim fetch --source sepe`. `sim` auto-detects encoding (`utf-8-sig`, `utf-8`, `latin-1`, `cp1252`), delimiter (`;`, `,`, `\t`), and banner rows, then records the file's SHA-256 digest in `.input/manifest.json`.
+2. **Local official snapshot:** Place downloaded official SEPE `.xls`/`.xlsx`/`.csv` files into `.input/sepe/` and run `sim fetch --source sepe`. `sim` parses BIFF8 `.xls` natively (stdlib only) and auto-detects CSV encoding/delimiters, recording each file's SHA-256 digest in `.input/manifest.json`.
 
 When neither a URL nor a local file is provided, `sim fetch` cleanly marks SEPE as `SKIP` instead of fabricating figures.
 

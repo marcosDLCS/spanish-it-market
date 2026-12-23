@@ -7,6 +7,8 @@ from rich.panel import Panel
 from rich.table import Table
 
 from src.curation.curator import CuratedDataset
+from src.curation.metrics import SepeAnnualSnapshotSummary
+from src.domain.models import TimeSeriesPoint
 from src.domain.sources import PeriodStatus
 from src.i18n import t
 from src.presentation.console import get_console, is_plain_mode
@@ -31,6 +33,57 @@ def _mark_status(text: str, status: PeriodStatus | None, lang: str) -> str:
     return f"{text}{marker}"
 
 
+def _render_breakdown_table(
+    *,
+    title: str,
+    total_points: tuple[TimeSeriesPoint, ...],
+    cno27_points: tuple[TimeSeriesPoint, ...],
+    cno38_points: tuple[TimeSeriesPoint, ...],
+    decimals: int,
+    suffix: str,
+    lang: str,
+    box_style: box.Box,
+    limit: int | None = None,
+) -> None:
+    """Render an 80-column CNO-11 27 / 38 / Total breakdown table."""
+    map_27 = {p.period: p for p in cno27_points}
+    map_38 = {p.period: p for p in cno38_points}
+    rows = total_points[-limit:] if limit is not None else total_points
+
+    table = Table(title=title, box=box_style, width=80)
+    table.add_column(t("report.col_period", lang), style="code", no_wrap=True, width=10)
+    table.add_column(t("report.col_cno27", lang), justify="right", no_wrap=True, width=12)
+    table.add_column(t("report.col_cno38", lang), justify="right", no_wrap=True, width=12)
+    table.add_column(t("report.col_total", lang), justify="right", no_wrap=True, width=12)
+    table.add_column(t("report.col_status", lang), no_wrap=True, width=13)
+    for pt in rows:
+        p27 = map_27.get(pt.period)
+        p38 = map_38.get(pt.period)
+        _, status_label = format_period_status_marker(pt.status, lang=lang)
+        table.add_row(
+            pt.period,
+            _fmt_num(p27.value, decimals, suffix) if p27 else "—",
+            _fmt_num(p38.value, decimals, suffix) if p38 else "—",
+            _mark_status(_fmt_num(pt.value, decimals, suffix), pt.status, lang),
+            status_label,
+        )
+    get_console().print(table)
+
+
+def _format_sepe_kpi_line(
+    label: str,
+    summary: SepeAnnualSnapshotSummary,
+    lang: str,
+) -> str:
+    sepe_val = _mark_status(_fmt_num(summary.latest_value, 0), summary.latest_status, lang)
+    yoy_part = (
+        f" · YoY {summary.latest_final_year}: {_fmt_signed(summary.yoy_pct, 1, '%')}"
+        if summary.yoy_pct is not None and summary.latest_final_year is not None
+        else ""
+    )
+    return f"{label}: [primary]{sepe_val}[/primary] ({summary.latest_period or '—'}){yoy_part}"
+
+
 def render_console_report(curated: CuratedDataset, *, lang: str = "en") -> None:
     """Render an 80-column executive IT labour-market summary in EN or ES."""
     con = get_console()
@@ -38,7 +91,10 @@ def render_console_report(curated: CuratedDataset, *, lang: str = "en") -> None:
 
     ict_es = curated.ict_share_spain
     ict_rank = curated.ict_share_ranking
-    ine_q = curated.sector_ine_quarterly
+    ine_ict = curated.ine_ict_quarterly
+    ine_sec = curated.sector_ine_quarterly
+    active_ine = ine_ict if ine_ict is not None else ine_sec
+    ine_kpi_key = "report.kpi_ine_ict" if ine_ict is not None else "report.kpi_ine_sector"
 
     es_share_txt = (
         _mark_status(_fmt_num(ict_es.latest_value, 1, "%"), ict_es.latest_status, lang)
@@ -53,18 +109,34 @@ def render_console_report(curated: CuratedDataset, *, lang: str = "en") -> None:
         else "—"
     )
     ine_txt = (
-        _mark_status(_fmt_num(ine_q.latest_value, 1, "k"), ine_q.latest_status, lang)
-        if ine_q
+        _mark_status(_fmt_num(active_ine.latest_value, 1, "k"), active_ine.latest_status, lang)
+        if active_ine
         else "—"
     )
-    ine_period = f" ({ine_q.latest_period})" if ine_q and ine_q.latest_period else ""
+    ine_period = f" ({active_ine.latest_period})" if active_ine and active_ine.latest_period else ""
 
     kpi_lines = [
         f"{t('report.kpi_es_ict', lang)}: [primary]{es_share_txt}[/primary]{es_share_yr}",
         f"{t('report.kpi_eu_gap', lang)}: [accent]{gap_txt}[/accent]   "
         f"{t('report.kpi_eu_rank', lang)}: [primary]{rank_txt}[/primary]",
-        f"{t('report.kpi_ine_sector', lang)}: [primary]{ine_txt}[/primary]{ine_period}",
+        f"{t(ine_kpi_key, lang)}: [primary]{ine_txt}[/primary]{ine_period}",
     ]
+    if curated.sepe_cno_unemployment is not None:
+        kpi_lines.append(
+            _format_sepe_kpi_line(
+                t("report.kpi_sepe_cno_unemp", lang),
+                curated.sepe_cno_unemployment,
+                lang,
+            )
+        )
+    if curated.sepe_cno_contracts is not None:
+        kpi_lines.append(
+            _format_sepe_kpi_line(
+                t("report.kpi_sepe_cno_contracts", lang),
+                curated.sepe_cno_contracts,
+                lang,
+            )
+        )
     for summary in curated.sepe_cno_summaries:
         label = (
             t("report.kpi_sepe_cno", lang)
@@ -119,13 +191,29 @@ def render_console_report(curated: CuratedDataset, *, lang: str = "en") -> None:
             )
         con.print(table)
 
-    if ine_q and ine_q.points:
+    if ine_ict and ine_ict.points:
+        _render_breakdown_table(
+            title=t("report.ine_ict_title", lang),
+            total_points=ine_ict.points,
+            cno27_points=curated.ine_ict_cno27_quarterly.points
+            if curated.ine_ict_cno27_quarterly
+            else (),
+            cno38_points=curated.ine_ict_cno38_quarterly.points
+            if curated.ine_ict_cno38_quarterly
+            else (),
+            decimals=1,
+            suffix="k",
+            lang=lang,
+            box_style=box_style,
+            limit=8,
+        )
+    elif ine_sec and ine_sec.points:
         itable = Table(title=t("report.ine_title", lang), box=box_style, width=80)
         itable.add_column(t("report.col_period", lang), style="code", no_wrap=True, width=10)
         itable.add_column(t("report.col_value", lang), justify="right", no_wrap=True, width=14)
         itable.add_column(t("report.col_unit", lang), no_wrap=True, width=10)
         itable.add_column(t("report.col_status", lang), no_wrap=True, width=14)
-        for pt in ine_q.points[-8:]:
+        for pt in ine_sec.points[-8:]:
             _, status_label = format_period_status_marker(pt.status, lang=lang)
             itable.add_row(
                 pt.period,
@@ -134,6 +222,30 @@ def render_console_report(curated: CuratedDataset, *, lang: str = "en") -> None:
                 status_label,
             )
         con.print(itable)
+
+    if curated.sepe_cno_unemployment and curated.sepe_cno_unemployment.points:
+        _render_breakdown_table(
+            title=t("report.sepe_ict_unemp_title", lang),
+            total_points=curated.sepe_cno_unemployment.points,
+            cno27_points=curated.sepe_cno_unemployment.cno27_points,
+            cno38_points=curated.sepe_cno_unemployment.cno38_points,
+            decimals=0,
+            suffix="",
+            lang=lang,
+            box_style=box_style,
+        )
+
+    if curated.sepe_cno_contracts and curated.sepe_cno_contracts.points:
+        _render_breakdown_table(
+            title=t("report.sepe_ict_contracts_title", lang),
+            total_points=curated.sepe_cno_contracts.points,
+            cno27_points=curated.sepe_cno_contracts.cno27_points,
+            cno38_points=curated.sepe_cno_contracts.cno38_points,
+            decimals=0,
+            suffix="",
+            lang=lang,
+            box_style=box_style,
+        )
 
     con.print(f"[muted]* {t('report.footnote_partial', lang)}[/muted]")
     render_provenance_table(curated.manifest, lang=lang)

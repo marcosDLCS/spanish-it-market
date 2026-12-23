@@ -20,7 +20,7 @@ from src.ingestion.eurostat import (
 from src.ingestion.ine_api import parse_ine_epa_payload
 from src.ingestion.ine_mcp import _extract_table_series_and_url
 from src.ingestion.manifest import ManifestManager, compute_sha256
-from src.ingestion.sepe import _build_monthly_indicators
+from src.ingestion.sepe import _build_monthly_indicators, parse_sepe_occupation_xls
 
 
 class AuditSeverity(StrEnum):
@@ -115,6 +115,8 @@ def parse_snapshot_indicators(
 
     if entry.source is DataSource.SEPE:
         filename = Path(entry.local_path).name
+        if Path(filename).suffix.lower() == ".xls":
+            return parse_sepe_occupation_xls(raw_bytes, filename, entry)
         return _build_monthly_indicators(
             raw_bytes,
             filename,

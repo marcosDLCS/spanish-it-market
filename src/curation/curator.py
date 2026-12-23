@@ -13,9 +13,11 @@ from src.curation.metrics import (
     Eu27RankingResult,
     MonthlyEvolutionSummary,
     QuarterlyEvolutionSummary,
+    SepeAnnualSnapshotSummary,
     compute_annual_series_summary,
     compute_eu27_ranking,
     compute_quarterly_evolution,
+    compute_sepe_annual_snapshot_summary,
     compute_sepe_monthly_evolution,
 )
 from src.domain.exceptions import CurationError, IngestionError, ValidationError
@@ -50,6 +52,11 @@ class CuratedDataset:
     sector_ine_quarterly: QuarterlyEvolutionSummary | None
     sepe_cno_summaries: tuple[MonthlyEvolutionSummary, ...]
     sepe_cnae_summaries: tuple[MonthlyEvolutionSummary, ...]
+    ine_ict_quarterly: QuarterlyEvolutionSummary | None = None
+    ine_ict_cno27_quarterly: QuarterlyEvolutionSummary | None = None
+    ine_ict_cno38_quarterly: QuarterlyEvolutionSummary | None = None
+    sepe_cno_unemployment: SepeAnnualSnapshotSummary | None = None
+    sepe_cno_contracts: SepeAnnualSnapshotSummary | None = None
 
     def to_dict(self) -> dict[str, object]:
         """Serialize curated summary metrics with full provenance metadata."""
@@ -63,6 +70,21 @@ class CuratedDataset:
                 ),
                 "volume_spain": self.ict_volume_spain.to_dict() if self.ict_volume_spain else None,
                 "volume_eu27": self.ict_volume_eu27.to_dict() if self.ict_volume_eu27 else None,
+                "ine_epa_quarterly": (
+                    self.ine_ict_quarterly.to_dict() if self.ine_ict_quarterly else None
+                ),
+                "ine_epa_cno27_quarterly": (
+                    self.ine_ict_cno27_quarterly.to_dict() if self.ine_ict_cno27_quarterly else None
+                ),
+                "ine_epa_cno38_quarterly": (
+                    self.ine_ict_cno38_quarterly.to_dict() if self.ine_ict_cno38_quarterly else None
+                ),
+                "sepe_cno_unemployment": (
+                    self.sepe_cno_unemployment.to_dict() if self.sepe_cno_unemployment else None
+                ),
+                "sepe_cno_contracts": (
+                    self.sepe_cno_contracts.to_dict() if self.sepe_cno_contracts else None
+                ),
                 "sepe_cno_monthly": [s.to_dict() for s in self.sepe_cno_summaries],
             },
             "it_sector_nace_j62": {
@@ -127,18 +149,52 @@ def _export_indicators_csv(path: Path, indicators: tuple[MarketIndicator, ...]) 
                 )
 
 
+def _is_sepe_occupation_xls_indicator(ind: MarketIndicator) -> bool:
+    """Return True for indicators parsed from official SEPE .xls occupation workbooks."""
+    return ind.source.source is DataSource.SEPE and ind.source.local_path.lower().endswith(".xls")
+
+
+def _aggregate_sepe_xls_snapshots(
+    indicators: tuple[MarketIndicator, ...],
+    *,
+    metric_key: str,
+    summary_id: str,
+) -> SepeAnnualSnapshotSummary | None:
+    """Collect 5-year SEPE .xls occupation points (total, CNO 27, CNO 38) for one metric."""
+    total_pts: list[TimeSeriesPoint] = []
+    cno27_pts: list[TimeSeriesPoint] = []
+    cno38_pts: list[TimeSeriesPoint] = []
+    for ind in indicators:
+        if not _is_sepe_occupation_xls_indicator(ind):
+            continue
+        if ind.indicator_id.endswith(f"_{metric_key}"):
+            total_pts.extend(ind.points)
+        elif ind.indicator_id.endswith(f"_{metric_key}_cno27"):
+            cno27_pts.extend(ind.points)
+        elif ind.indicator_id.endswith(f"_{metric_key}_cno38"):
+            cno38_pts.extend(ind.points)
+    if not total_pts and not cno27_pts and not cno38_pts:
+        return None
+    return compute_sepe_annual_snapshot_summary(
+        summary_id,
+        total_pts,
+        cno27_points=cno27_pts,
+        cno38_points=cno38_pts,
+    )
+
+
 def _aggregate_sepe_monthly(
     indicators: tuple[MarketIndicator, ...],
     *,
     taxonomy: TaxonomyScope,
     id_prefix: str,
 ) -> tuple[MonthlyEvolutionSummary, ...]:
-    """Merge monthly points across multiple SEPE snapshots sharing the same metric key."""
+    """Merge monthly points across multiple SEPE CSV/XLSX snapshots sharing the same metric key."""
     grouped: dict[str, dict[tuple[int, int], float]] = defaultdict(lambda: defaultdict(float))
     units: dict[str, str] = {}
 
     for ind in indicators:
-        if ind.source.source is not DataSource.SEPE:
+        if ind.source.source is not DataSource.SEPE or _is_sepe_occupation_xls_indicator(ind):
             continue
         if ind.indicator_id.endswith("_paro_registrado"):
             metric_key = "paro_registrado"
@@ -267,6 +323,48 @@ class MarketCurator:
             or next((ind for ind in sector_tuple if ind.source.source is DataSource.INE), None)
         )
 
+        ict_ine_total_ind = next(
+            (
+                ind
+                for ind in ict_tuple
+                if ind.source.source is DataSource.INE
+                and ind.unit == "THS_PER"
+                and "_ict_total_" in ind.indicator_id
+            ),
+            None,
+        )
+        ict_ine_cno27_ind = next(
+            (
+                ind
+                for ind in ict_tuple
+                if ind.source.source is DataSource.INE
+                and ind.unit == "THS_PER"
+                and "_cno27_" in ind.indicator_id
+            ),
+            None,
+        )
+        ict_ine_cno38_ind = next(
+            (
+                ind
+                for ind in ict_tuple
+                if ind.source.source is DataSource.INE
+                and ind.unit == "THS_PER"
+                and "_cno38_" in ind.indicator_id
+            ),
+            None,
+        )
+
+        sepe_cno_unemp = _aggregate_sepe_xls_snapshots(
+            ict_tuple,
+            metric_key="paro_registrado",
+            summary_id="sepe_cno11_paro_registrado_5y",
+        )
+        sepe_cno_contracts = _aggregate_sepe_xls_snapshots(
+            ict_tuple,
+            metric_key="contratos_registrados",
+            summary_id="sepe_cno11_contratos_registrados_5y",
+        )
+
         sepe_cno = _aggregate_sepe_monthly(
             ict_tuple,
             taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
@@ -323,6 +421,17 @@ class MarketCurator:
             ),
             sepe_cno_summaries=sepe_cno,
             sepe_cnae_summaries=sepe_cnae,
+            ine_ict_quarterly=(
+                compute_quarterly_evolution(ict_ine_total_ind.points) if ict_ine_total_ind else None
+            ),
+            ine_ict_cno27_quarterly=(
+                compute_quarterly_evolution(ict_ine_cno27_ind.points) if ict_ine_cno27_ind else None
+            ),
+            ine_ict_cno38_quarterly=(
+                compute_quarterly_evolution(ict_ine_cno38_ind.points) if ict_ine_cno38_ind else None
+            ),
+            sepe_cno_unemployment=sepe_cno_unemp,
+            sepe_cno_contracts=sepe_cno_contracts,
         )
 
         curated_dir.mkdir(parents=True, exist_ok=True)

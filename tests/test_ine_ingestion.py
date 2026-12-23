@@ -157,10 +157,56 @@ def test_ine_real_65123_and_79281_series_filtering(tmp_path: Path) -> None:
         return httpx.Response(200, json=real_series)
 
     client = IneApiClient(http_client=OfficialHttpClient(transport=httpx.MockTransport(handler)))
-    meta, indicators = client.fetch_table(tmp_path)  # default table = 65123
+    meta, indicators = client.fetch_table(tmp_path, table_id="65123")
     assert meta.dataset_id == "65123"
+    assert meta.taxonomy is TaxonomyScope.IT_SECTOR_NACE_J62
     # Manufacturing and radio/TV excluded; Section J, Division 62, and CNAE-2025 aggregate kept.
     assert len(indicators) == 3
     ids = [i.indicator_id for i in indicators]
     assert any("_secj_" in i for i in ids)
     assert any("_div62_" in i for i in ids)
+
+
+def test_ine_65134_default_cno_occupations_and_combined_total(tmp_path: Path) -> None:
+    occ_series = [
+        {
+            "Nombre": "Ocupados. Total Nacional. Ambos sexos. Profesionales de las tecnologías de la información. Valor absoluto.",
+            "Data": [
+                {"Anyo": 2025, "FK_Periodo": 21, "Valor": 300.5, "FK_TipoDato": 1},
+                {"Anyo": 2026, "FK_Periodo": 21, "Valor": 321.2, "FK_TipoDato": 2},
+            ],
+        },
+        {
+            "Nombre": "Ocupados. Total Nacional. Hombres. Profesionales de las tecnologías de la información. Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 240.0}],
+        },
+        {
+            "Nombre": "Ocupados. Total Nacional. Ambos sexos. Técnicos de las tecnologías de la información y las comunicaciones (TIC). Valor absoluto.",
+            "Data": [
+                {"Anyo": 2025, "FK_Periodo": 21, "Valor": 438.4, "FK_TipoDato": 1},
+                {"Anyo": 2026, "FK_Periodo": 21, "Valor": 459.2, "FK_TipoDato": 1},
+            ],
+        },
+        {
+            "Nombre": "Ocupados. Total Nacional. Ambos sexos. Directores de producción. Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 120.0}],
+        },
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path.endswith("/65134")
+        return httpx.Response(200, json=occ_series)
+
+    client = IneApiClient(http_client=OfficialHttpClient(transport=httpx.MockTransport(handler)))
+    meta, indicators = client.fetch_table(tmp_path)  # default table = 65134
+    assert meta.dataset_id == "65134"
+    assert meta.taxonomy is TaxonomyScope.ICT_SPECIALISTS_ISCO
+
+    ids = {i.indicator_id for i in indicators}
+    assert any("_cno27_ths_" in i for i in ids)
+    assert any("_cno38_ths_" in i for i in ids)
+    total_ind = next(i for i in indicators if i.indicator_id == "ine_65134_ict_total_ths")
+    assert [(p.period, p.value, p.status) for p in total_ind.points] == [
+        ("2025Q3", 738.9, PeriodStatus.FINAL),
+        ("2026Q3", 780.4, PeriodStatus.PROVISIONAL),
+    ]

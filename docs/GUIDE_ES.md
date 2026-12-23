@@ -10,8 +10,8 @@ Guía práctica y en lenguaje claro para instalar **Mercado TI Español (`sim`)*
 
 `sim` analiza los **últimos 5 años de evolución del mercado laboral TI en España frente a Europa** empleando únicamente datos públicos oficiales e inalterados de:
 
-- **INE** (*Instituto Nacional de Estadística*) — Encuesta de Población Activa (EPA) trimestral, Sección J / CNAE `62–63`.
-- **SEPE** (*Servicio Público de Empleo Estatal*) — *Datos del Paro* mensuales (paro registrado y contratos).
+- **INE** (*Instituto Nacional de Estadística*) — Encuesta de Población Activa (EPA) trimestral, tabla `65134` (ocupaciones TIC CNO-11 `27` y `38` en cualquier sector).
+- **SEPE** (*Servicio Público de Empleo Estatal*) — Libros estadísticos `.xls` de 5 años (paro registrado Hoja `1.3` y contratos acumulados Hoja `2.3A`, CNO-11 `27` y `38` en cualquier sector).
 - **Eurostat** — Especialistas TIC anuales en la UE (`isoc_sks_itspt`) y empleo en la Sección J de NACE Rev.2 (`lfsa_egan2`).
 
 Cada cifra, punto de gráfico, celda de tabla y conclusión en consola o HTML cumple tres reglas estrictas:
@@ -72,7 +72,7 @@ sim report
 
 ## 4. API Directa INE Tempus3 vs. Adaptador Opcional `--ine-mcp`
 
-Por defecto, `sim fetch` consulta directamente la **API JSON Tempus3 del INE** mediante HTTPS (`https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65123` — serie EPA CNAE-2009 de 5 años; la tabla complementaria CNAE-2025 `79281` comienza en 2026T1), sin necesitar servidores adicionales ni claves.
+Por defecto, `sim fetch` consulta directamente la **API JSON Tempus3 del INE** mediante HTTPS (`https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65134` — serie EPA trimestral de 5 años para ocupaciones TIC CNO-11 `27` y `38` en todos los sectores; las tablas sectoriales CNAE `65123` y `79281` siguen disponibles como parámetro opcional), sin necesitar servidores adicionales ni claves.
 
 Si prefiere consultar al INE mediante el servidor oficial [`es-ine/mcp`](https://github.com/es-ine/mcp), añada `--ine-mcp`:
 
@@ -91,14 +91,19 @@ También puede dejarlo configurado con `sim config --ine-mcp`. En ambos casos, `
 
 ## 5. Ingesta de Datos del Paro (SEPE)
 
-El SEPE publica ficheros abiertos mensuales en formato CSV y Excel (`.xlsx`) a través de su Sede Electrónica y `datos.gob.es` (publicador `EA0041513`). Cuando no se indican URLs ni archivos locales, `sim fetch` descubre automáticamente los CSV mensuales por actividad económica (`Demandantes_empleo_por_AE_YYYYMM_csv.csv` y `Contratos_registrados_por_AE_YYYYMM_csv.csv`). También puede aportarlos manualmente:
+El SEPE publica libros estadísticos mensuales (`.xls` BIFF8) en `www.sepe.es` y ficheros CSV/XLSX en su Sede Electrónica. Cuando no se indican URLs ni archivos locales, `sim fetch` descubre automáticamente los últimos 5 cierres completos de diciembre más el último mes acumulado publicado para:
+
+- **Paro registrado** (`ESTADISTICA-DE-EMPLEO.xls` / `ESTAD-STICA_DE_EMPLEO.xls`, Hoja `1.3`, columna `PARADOS`, CNO-11 `27` y `38`).
+- **Contratos registrados acumulados** (`ESTADISTICA_DE_CONTRATOS_ACUM.xls`, Hoja `2.3A`, columna `TOTAL`, CNO-11 `27` y `38`).
+
+También puede aportarlos manualmente:
 
 1. **Descarga directa HTTPS desde dominio oficial permitido:**
    ```bash
    sim fetch --source sepe --sepe-url "https://sede.sepe.gob.es/es/portaltrabaja/resources/sede/datos_abiertos/datos/<ARCHIVO>.csv"
    ```
    Solo se permiten URLs HTTPS en dominios oficiales (`sede.sepe.gob.es`, `www.sepe.es`, `datos.gob.es`).
-2. **Archivo oficial local:** Copie los CSV/XLSX oficiales descargados en `.input/sepe/` y ejecute `sim fetch --source sepe`. `sim` detecta automáticamente codificación (`utf-8-sig`, `utf-8`, `latin-1`, `cp1252`), delimitador (`;`, `,`, `\t`) y filas de encabezado, registrando el SHA-256 en `.input/manifest.json`.
+2. **Archivo oficial local:** Copie los archivos `.xls`/`.xlsx`/`.csv` oficiales en `.input/sepe/` y ejecute `sim fetch --source sepe`. `sim` lee BIFF8 `.xls` de forma nativa (solo stdlib) y detecta automáticamente codificación y delimitador en CSV, registrando el SHA-256 en `.input/manifest.json`.
 
 Si no hay URL ni archivo local, `sim fetch` marca SEPE como `SKIP` (`OMIT`) sin inventar valores.
 

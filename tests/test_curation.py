@@ -260,3 +260,96 @@ def test_market_curator_merges_monthly_sepe_files_and_prefers_secj(tmp_path: Pat
     merged = curated.sepe_cnae_summaries[0]
     assert merged.indicator_id == "sepe_cnae09_paro_registrado"
     assert [(p.period, p.value) for p in merged.points] == [("2026-10", 150.0), ("2026-11", 180.0)]
+
+
+def test_market_curator_curates_ine_65134_and_sepe_5y_xls_excluding_incomplete_from_yoy(
+    tmp_path: Path,
+) -> None:
+    import struct
+
+    from tests.test_xls_reader import _biff_rec, build_synthetic_xls
+
+    input_dir = tmp_path / ".input"
+    curated_dir = tmp_path / ".curated"
+    now = datetime(2026, 12, 23, 18, 0, tzinfo=UTC)
+    manager = ManifestManager(input_dir)
+
+    ine_65134 = json.loads((Path(__file__).parent / "fixtures" / "ine_epa_65134.json").read_text())
+    m_ine = manager.write_snapshot(
+        source=DataSource.INE,
+        filename="ine_table_65134.json",
+        raw_bytes=json.dumps(ine_65134).encode("utf-8"),
+        dataset_id="65134",
+        title="INE EPA 65134",
+        taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+        official_url="https://www.ine.es/jaxiT3/Tabla.htm?t=65134",
+        api_url="https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65134",
+        retrieved_at=now,
+    )
+
+    def _empleo_xls(cno27: float, cno38: float) -> bytes:
+        sst = [
+            ("PARADOS", False),
+            ("27 PROF. TECNOLOGÍAS DE LA INFORMACIÓN", True),
+            ("38 TÉC. TECNOLOG. INFORMAC. Y COMUNICACIONES (TIC)", True),
+        ]
+        cells = [
+            _biff_rec(0x00FD, struct.pack("<HHHI", 6, 3, 0, 0)),
+            _biff_rec(0x00FD, struct.pack("<HHHI", 10, 1, 0, 1)),
+            _biff_rec(0x0203, struct.pack("<HHHd", 10, 3, 0, cno27)),
+            _biff_rec(0x00FD, struct.pack("<HHHI", 11, 1, 0, 2)),
+            _biff_rec(0x0203, struct.pack("<HHHd", 11, 3, 0, cno38)),
+        ]
+        return build_synthetic_xls([("1.3", cells)], sst_strings=sst)
+
+    m_2024 = manager.write_snapshot(
+        source=DataSource.SEPE,
+        filename="sepe_empleo_2024_12.xls",
+        raw_bytes=_empleo_xls(10000.0, 20000.0),
+        dataset_id="sepe_empleo_2024_12",
+        title="SEPE 2024-12",
+        taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+        official_url="https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas/empleo/estadisticas-nuevas/2024/diciembre.html",
+        api_url="https://www.sepe.es/files/2024/ESTADISTICA-DE-EMPLEO.xls",
+        retrieved_at=now,
+    )
+    m_2025 = manager.write_snapshot(
+        source=DataSource.SEPE,
+        filename="sepe_empleo_2025_12.xls",
+        raw_bytes=_empleo_xls(11000.0, 22000.0),
+        dataset_id="sepe_empleo_2025_12",
+        title="SEPE 2025-12",
+        taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+        official_url="https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas/empleo/estadisticas-nuevas/2025/diciembre.html",
+        api_url="https://www.sepe.es/files/2025/ESTADISTICA-DE-EMPLEO.xls",
+        retrieved_at=now,
+    )
+    m_2026 = manager.write_snapshot(
+        source=DataSource.SEPE,
+        filename="sepe_empleo_2026_11.xls",
+        raw_bytes=_empleo_xls(20000.0, 30000.0),
+        dataset_id="sepe_empleo_2026_11",
+        title="SEPE 2026-11",
+        taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+        official_url="https://www.sepe.es/HomeSepe/que-es-el-sepe/estadisticas/empleo/estadisticas-nuevas/2026/noviembre.html",
+        api_url="https://www.sepe.es/files/2026/ESTAD-STICA_DE_EMPLEO.xls",
+        retrieved_at=now,
+    )
+    manager.save_entries([m_ine, m_2024, m_2025, m_2026])
+
+    curated = MarketCurator(window_years=5).curate(input_dir, curated_dir)
+    assert curated.ine_ict_quarterly is not None
+    assert curated.ine_ict_quarterly.latest_period == "2026Q3"
+    assert curated.ine_ict_quarterly.latest_value == 780.4
+    assert curated.ine_ict_cno27_quarterly is not None
+    assert curated.ine_ict_cno38_quarterly is not None
+
+    assert curated.sepe_cno_unemployment is not None
+    su = curated.sepe_cno_unemployment
+    assert su.latest_period == "2026-11"
+    assert su.latest_value == 50000.0
+    assert su.latest_status is PeriodStatus.INCOMPLETE
+    # YoY computed strictly on FINAL 2025 (33000) vs 2024 (30000) = +10.0%, ignoring 2026-11!
+    assert su.yoy_pct == 10.0
+    assert su.cagr_pct == 10.0
+    assert curated.sepe_cno_summaries == ()

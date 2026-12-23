@@ -180,6 +180,106 @@ class MonthlyEvolutionSummary:
         }
 
 
+@dataclass(frozen=True)
+class SepeAnnualSnapshotSummary:
+    """5-year SEPE CNO-11 ICT occupation snapshot series separating FINAL vs. incomplete YTD."""
+
+    indicator_id: str
+    unit: str
+    latest_period: str | None
+    latest_value: float | None
+    latest_status: PeriodStatus | None
+    latest_final_year: int | None
+    latest_final_value: float | None
+    yoy_pct: float | None
+    cagr_pct: float | None
+    points: tuple[TimeSeriesPoint, ...]
+    cno27_points: tuple[TimeSeriesPoint, ...] = ()
+    cno38_points: tuple[TimeSeriesPoint, ...] = ()
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "indicator_id": self.indicator_id,
+            "unit": self.unit,
+            "latest_period": self.latest_period,
+            "latest_value": self.latest_value,
+            "latest_status": self.latest_status.value if self.latest_status else None,
+            "latest_final_year": self.latest_final_year,
+            "latest_final_value": self.latest_final_value,
+            "yoy_pct": self.yoy_pct,
+            "cagr_pct": self.cagr_pct,
+            "point_count": len(self.points),
+            "points": [
+                {
+                    "period": p.period,
+                    "year": p.year,
+                    "value": p.value,
+                    "status": p.status.value,
+                }
+                for p in self.points
+            ],
+        }
+
+
+def compute_sepe_annual_snapshot_summary(
+    indicator_id: str,
+    total_points: Sequence[TimeSeriesPoint],
+    cno27_points: Sequence[TimeSeriesPoint] = (),
+    cno38_points: Sequence[TimeSeriesPoint] = (),
+) -> SepeAnnualSnapshotSummary:
+    """Summarize 5-year SEPE December snapshots + incomplete YTD excluding partial from YoY/CAGR."""
+    ordered = tuple(sorted(total_points, key=lambda p: (p.year, p.subperiod or 0)))
+    ordered_27 = tuple(sorted(cno27_points, key=lambda p: (p.year, p.subperiod or 0)))
+    ordered_38 = tuple(sorted(cno38_points, key=lambda p: (p.year, p.subperiod or 0)))
+    if not ordered:
+        return SepeAnnualSnapshotSummary(
+            indicator_id=indicator_id,
+            unit="",
+            latest_period=None,
+            latest_value=None,
+            latest_status=None,
+            latest_final_year=None,
+            latest_final_value=None,
+            yoy_pct=None,
+            cagr_pct=None,
+            points=(),
+            cno27_points=ordered_27,
+            cno38_points=ordered_38,
+        )
+
+    latest = ordered[-1]
+    final_points = [p for p in ordered if p.is_complete_for_yoy]
+    latest_final = final_points[-1] if final_points else None
+
+    yoy_pct: float | None = None
+    if latest_final is not None:
+        prev_final = next((p for p in final_points if p.year == latest_final.year - 1), None)
+        if prev_final is not None:
+            yoy_pct = compute_yoy_pct(latest_final, prev_final)
+
+    cagr_pct: float | None = None
+    if len(final_points) >= 2:
+        first_final = final_points[0]
+        last_final = final_points[-1]
+        span = last_final.year - first_final.year
+        cagr_pct = compute_cagr_pct(first_final.value, last_final.value, span)
+
+    return SepeAnnualSnapshotSummary(
+        indicator_id=indicator_id,
+        unit=latest.unit,
+        latest_period=latest.period,
+        latest_value=latest.value,
+        latest_status=latest.status,
+        latest_final_year=latest_final.year if latest_final else None,
+        latest_final_value=latest_final.value if latest_final else None,
+        yoy_pct=yoy_pct,
+        cagr_pct=cagr_pct,
+        points=ordered,
+        cno27_points=ordered_27,
+        cno38_points=ordered_38,
+    )
+
+
 def compute_annual_series_summary(
     points: Sequence[TimeSeriesPoint],
     geo: str,

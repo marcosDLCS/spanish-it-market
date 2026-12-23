@@ -138,3 +138,108 @@ def test_sepe_real_ae_csv_schema_and_catalog_discovery(tmp_path: Path) -> None:
     assert con_ind.points[0].period == "2026-11"
     # 5407 + 2786 + 689 + 720 = 9602
     assert con_ind.points[0].value == 9602.0
+
+
+def test_sepe_occupation_xls_discovery_and_biff8_parsing(tmp_path: Path) -> None:
+    import struct
+
+    from tests.test_xls_reader import _biff_rec, build_synthetic_xls
+
+    empleo_sst = [
+        ("TOTAL", False),
+        ("PARADOS", False),
+        ("27 PROF. TECNOLOGÍAS DE LA INFORMACIÓN", True),
+        ("38 TÉC. TECNOLOG. INFORMAC. Y COMUNICACIONES (TIC)", True),
+        ("27 FABRICACIÓN DE MATERIAL Y EQUIPO ELÉCTRICO", True),
+    ]
+    empleo_cells = [
+        _biff_rec(0x00FD, struct.pack("<HHHI", 6, 2, 0, 0)),
+        _biff_rec(0x00FD, struct.pack("<HHHI", 6, 3, 0, 1)),
+        _biff_rec(0x00FD, struct.pack("<HHHI", 10, 1, 0, 2)),
+        _biff_rec(0x0203, struct.pack("<HHHd", 10, 3, 0, 16463.0)),
+        _biff_rec(0x00FD, struct.pack("<HHHI", 11, 1, 0, 3)),
+        _biff_rec(0x0203, struct.pack("<HHHd", 11, 3, 0, 29990.0)),
+        # CNAE-like distractor row with code 27 must be ignored.
+        _biff_rec(0x00FD, struct.pack("<HHHI", 12, 1, 0, 4)),
+        _biff_rec(0x0203, struct.pack("<HHHd", 12, 3, 0, 99999.0)),
+    ]
+    empleo_xls = build_synthetic_xls([("1.3", empleo_cells)], sst_strings=empleo_sst)
+
+    contratos_sst = [
+        ("ESTADÍSTICA DE CONTRATOS TOTAL", False),
+        ("TOTAL", False),
+        ("TOTAL CONTRATOS INICIALES", False),
+        ("27 PROF. TECNOLOGÍAS DE LA INFORMACIÓN", True),
+        ("38 TÉC. TECNOLOG. INFORMAC. Y COMUNICACIONES (TIC)", True),
+    ]
+    contratos_cells = [
+        _biff_rec(0x00FD, struct.pack("<HHHI", 0, 0, 0, 0)),
+        _biff_rec(0x00FD, struct.pack("<HHHI", 4, 2, 0, 1)),
+        _biff_rec(0x00FD, struct.pack("<HHHI", 4, 3, 0, 2)),
+        _biff_rec(0x00FD, struct.pack("<HHHI", 8, 0, 0, 3)),
+        _biff_rec(0x0203, struct.pack("<HHHd", 8, 2, 0, 54596.0)),
+        _biff_rec(0x00FD, struct.pack("<HHHI", 9, 0, 0, 4)),
+        _biff_rec(0x0203, struct.pack("<HHHd", 9, 2, 0, 181379.0)),
+    ]
+    contratos_xls = build_synthetic_xls([("2.3A", contratos_cells)], sst_strings=contratos_sst)
+
+    empleo_index_html = (
+        '<a href="/HomeSepe/que-es-el-sepe/estadisticas/empleo/estadisticas-nuevas/2024/diciembre.html">Dic 24</a>'
+        '<a href="/HomeSepe/que-es-el-sepe/estadisticas/empleo/estadisticas-nuevas/2025/diciembre.html">Dic 25</a>'
+        '<a href="/HomeSepe/que-es-el-sepe/estadisticas/empleo/estadisticas-nuevas/2026/octubre.html">Oct 26</a>'
+        '<a href="/HomeSepe/que-es-el-sepe/estadisticas/empleo/estadisticas-nuevas/2026/noviembre.html">Nov 26</a>'
+    )
+    contratos_index_html = '<a href="/HomeSepe/que-es-el-sepe/estadisticas/contratos/estadisticas-nuevas/2025/diciembre.html">Dic 25</a>'
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/empleo/estadisticas-nuevas.html"):
+            return httpx.Response(200, text=empleo_index_html)
+        if path.endswith("/contratos/estadisticas-nuevas.html"):
+            return httpx.Response(200, text=contratos_index_html)
+        if path.endswith("/empleo/estadisticas-nuevas/2025/diciembre.html"):
+            return httpx.Response(200, text='<a href="/files/ESTADISTICA-DE-EMPLEO.xls">XLS</a>')
+        if path.endswith("/empleo/estadisticas-nuevas/2026/noviembre.html"):
+            return httpx.Response(200, text='<a href="/files/ESTAD-STICA_DE_EMPLEO.xls">XLS</a>')
+        if path.endswith("/contratos/estadisticas-nuevas/2025/diciembre.html"):
+            return httpx.Response(
+                200, text='<a href="/files/ESTADISTICA_DE_CONTRATOS_ACUM.xls">XLS</a>'
+            )
+        if path.endswith("ESTADISTICA-DE-EMPLEO.xls") or path.endswith("ESTAD-STICA_DE_EMPLEO.xls"):
+            return httpx.Response(200, content=empleo_xls)
+        if path.endswith("ESTADISTICA_DE_CONTRATOS_ACUM.xls"):
+            return httpx.Response(200, content=contratos_xls)
+        return httpx.Response(404)
+
+    client = SepeClient(http_client=OfficialHttpClient(transport=httpx.MockTransport(handler)))
+    refs = client.discover_official_occupation_xls_urls(window_years=1)
+    assert [(r.kind, r.year, r.month) for r in refs] == [
+        ("contratos", 2025, 12),
+        ("empleo", 2025, 12),
+        ("empleo", 2026, 11),
+    ]
+
+    results = client.fetch_occupation_workbooks(tmp_path, refs)
+    assert len(results) == 3
+    by_id = {m.dataset_id: inds for m, inds in results}
+
+    # December 2025 unemployment is FINAL; November 2026 is INCOMPLETE.
+    unemp_2025 = next(
+        i for i in by_id["sepe_empleo_2025_12"] if i.indicator_id.endswith("_paro_registrado")
+    )
+    assert unemp_2025.points[0].value == 46453.0
+    assert unemp_2025.points[0].status is PeriodStatus.FINAL
+
+    unemp_2026 = next(
+        i for i in by_id["sepe_empleo_2026_11"] if i.indicator_id.endswith("_paro_registrado")
+    )
+    assert unemp_2026.points[0].value == 46453.0
+    assert unemp_2026.points[0].status is PeriodStatus.INCOMPLETE
+
+    con_2025 = next(
+        i
+        for i in by_id["sepe_contratos_2025_12"]
+        if i.indicator_id.endswith("_contratos_registrados")
+    )
+    assert con_2025.points[0].value == 235975.0
+    assert con_2025.points[0].status is PeriodStatus.FINAL
