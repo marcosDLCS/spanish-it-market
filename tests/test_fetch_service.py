@@ -51,6 +51,8 @@ def test_fetch_service_runs_all_sources_and_writes_manifest(tmp_path: Path) -> N
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.host == "servicios.ine.es":
             return httpx.Response(200, json=ine_payload)
+        if request.url.host == "datos.gob.es":
+            return httpx.Response(200, json={"result": {"items": []}})
         return httpx.Response(200, json=eurostat_payload)
 
     service = _make_service(OfficialHttpClient(transport=httpx.MockTransport(handler)))
@@ -84,11 +86,47 @@ def test_fetch_service_supports_ine_mcp_flag(tmp_path: Path) -> None:
         }
     )
     service = FetchService(ine_mcp_client=mcp_client)
-    summary = service.fetch(tmp_path, sources=[DataSource.INE], use_ine_mcp=True)
-
+    summary = service.fetch(
+        tmp_path,
+        sources=[DataSource.INE],
+        use_ine_mcp=True,
+    )
     assert len(summary.items) == 1
     assert summary.items[0].metadata is not None
     assert summary.items[0].metadata.transport == "ine-mcp"
+    assert ManifestManager(tmp_path).verify() == []
+
+
+def test_fetch_service_cleans_stale_input_before_fetching(tmp_path: Path) -> None:
+    stale_dir = tmp_path / "ine"
+    stale_dir.mkdir(parents=True)
+    stale_file = stale_dir / "ine_table_79281.json"
+    stale_file.write_text("[]", encoding="utf-8")
+    stale_manifest = tmp_path / "manifest.json"
+    stale_manifest.write_text("{}", encoding="utf-8")
+
+    mcp_payload = {
+        "data": [
+            {
+                "Nombre": "Ocupados. Total Nacional. Ambos sexos. Información y comunicaciones. Valor absoluto.",
+                "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 822.2}],
+            }
+        ]
+    }
+    mcp_client = IneMcpClient(
+        rpc_caller=lambda method, params: {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {"content": [{"type": "text", "text": json.dumps(mcp_payload)}]},
+        }
+    )
+    service = FetchService(ine_mcp_client=mcp_client)
+    summary = service.fetch(tmp_path, sources=[DataSource.INE], use_ine_mcp=True)
+
+    assert not stale_file.exists()
+    assert summary.manifest is not None
+    assert len(summary.manifest.entries) == 1
+    assert summary.manifest.entries[0].dataset_id == "65123"
     assert ManifestManager(tmp_path).verify() == []
 
 

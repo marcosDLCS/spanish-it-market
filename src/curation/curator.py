@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,11 +19,13 @@ from src.curation.metrics import (
     compute_sepe_monthly_evolution,
 )
 from src.domain.exceptions import CurationError, IngestionError, ValidationError
-from src.domain.models import MarketIndicator, ProvenanceManifest
+from src.domain.models import MarketIndicator, ProvenanceManifest, TimeSeriesPoint
 from src.domain.sources import (
     EU27_AGGREGATE_CODE,
     SPAIN_GEO_CODE,
     DataSource,
+    PeriodFrequency,
+    PeriodStatus,
     TaxonomyScope,
 )
 from src.ingestion.doctor import parse_snapshot_indicators
@@ -124,6 +127,63 @@ def _export_indicators_csv(path: Path, indicators: tuple[MarketIndicator, ...]) 
                 )
 
 
+def _aggregate_sepe_monthly(
+    indicators: tuple[MarketIndicator, ...],
+    *,
+    taxonomy: TaxonomyScope,
+    id_prefix: str,
+) -> tuple[MonthlyEvolutionSummary, ...]:
+    """Merge monthly points across multiple SEPE snapshots sharing the same metric key."""
+    grouped: dict[str, dict[tuple[int, int], float]] = defaultdict(lambda: defaultdict(float))
+    units: dict[str, str] = {}
+
+    for ind in indicators:
+        if ind.source.source is not DataSource.SEPE:
+            continue
+        if ind.indicator_id.endswith("_paro_registrado"):
+            metric_key = "paro_registrado"
+        elif ind.indicator_id.endswith("_contratos_registrados"):
+            metric_key = "contratos_registrados"
+        else:
+            metric_key = ind.indicator_id
+        units[metric_key] = ind.unit
+        for pt in ind.points:
+            if pt.subperiod is None or pt.value is None:
+                continue
+            grouped[metric_key][(pt.year, pt.subperiod)] += pt.value
+
+    summaries: list[MonthlyEvolutionSummary] = []
+    for metric_key in ("paro_registrado", "contratos_registrados", *sorted(grouped)):
+        if metric_key not in grouped or any(
+            s.indicator_id == f"{id_prefix}_{metric_key}" for s in summaries
+        ):
+            continue
+        ym_map = grouped[metric_key]
+        months_per_year: dict[int, set[int]] = defaultdict(set)
+        for year, month in ym_map:
+            months_per_year[year].add(month)
+        points = tuple(
+            TimeSeriesPoint(
+                period=f"{year:04d}-{month:02d}",
+                year=year,
+                subperiod=month,
+                frequency=PeriodFrequency.MONTHLY,
+                geo=SPAIN_GEO_CODE,
+                value=round(ym_map[(year, month)], 2),
+                unit=units[metric_key],
+                status=(
+                    PeriodStatus.INCOMPLETE
+                    if len(months_per_year[year]) < 12
+                    else PeriodStatus.FINAL
+                ),
+                taxonomy=taxonomy,
+            )
+            for year, month in sorted(ym_map)
+        )
+        summaries.append(compute_sepe_monthly_evolution(f"{id_prefix}_{metric_key}", points))
+    return tuple(summaries)
+
+
 class MarketCurator:
     """Verifies raw snapshots in .input/ and produces auditable outputs in .curated/."""
 
@@ -185,24 +245,37 @@ class MarketCurator:
             (ind for ind in sector_tuple if ind.source.source is DataSource.EUROSTAT),
             None,
         )
-        sector_ine_ind = next(
-            (
-                ind
-                for ind in sector_tuple
-                if ind.source.source is DataSource.INE and ind.unit == "THS_PER"
-            ),
-            None,
-        ) or next((ind for ind in sector_tuple if ind.source.source is DataSource.INE), None)
-
-        sepe_cno = tuple(
-            compute_sepe_monthly_evolution(ind.indicator_id, ind.points)
-            for ind in ict_tuple
-            if ind.source.source is DataSource.SEPE
+        sector_ine_ind = (
+            next(
+                (
+                    ind
+                    for ind in sector_tuple
+                    if ind.source.source is DataSource.INE
+                    and ind.unit == "THS_PER"
+                    and "_secj_" in ind.indicator_id
+                ),
+                None,
+            )
+            or next(
+                (
+                    ind
+                    for ind in sector_tuple
+                    if ind.source.source is DataSource.INE and ind.unit == "THS_PER"
+                ),
+                None,
+            )
+            or next((ind for ind in sector_tuple if ind.source.source is DataSource.INE), None)
         )
-        sepe_cnae = tuple(
-            compute_sepe_monthly_evolution(ind.indicator_id, ind.points)
-            for ind in sector_tuple
-            if ind.source.source is DataSource.SEPE
+
+        sepe_cno = _aggregate_sepe_monthly(
+            ict_tuple,
+            taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+            id_prefix="sepe_cno11",
+        )
+        sepe_cnae = _aggregate_sepe_monthly(
+            sector_tuple,
+            taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
+            id_prefix="sepe_cnae09",
         )
 
         dataset = CuratedDataset(

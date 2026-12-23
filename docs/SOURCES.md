@@ -23,13 +23,13 @@ These series are never merged or summed in `.curated/`, CLI tables, or HTML char
 
 | Field | Value |
 | :--- | :--- |
-| **Dataset / Table ID** | `79281` (EPA — Employed persons by sex and economic activity) |
+| **Dataset / Table ID** | `65123` (primary 5-year CNAE-2009 EPA table); companion CNAE-2025 table `79281` (from 2026Q1) |
 | **Taxonomy Scope** | `it_sector_nace_j62` |
 | **Cadence** | Quarterly (`T1`–`T4` / `FK_Periodo` `19`–`22`) |
-| **Default API Endpoint** | `https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/79281` |
-| **Official Portal URL** | `https://www.ine.es/jaxiT3/Tabla.htm?t=79281` |
+| **Default API Endpoint** | `https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65123` |
+| **Official Portal URL** | `https://www.ine.es/jaxiT3/Tabla.htm?t=65123` |
 | **Optional MCP Adapter** | Compatible with [`es-ine/mcp`](https://github.com/es-ine/mcp) — Operation `EPA` (`293`, *Encuesta de Población Activa*), tool `ine_select_multiple_table_data` (`det=2`, `tip="AM"`). |
-| **Filters Applied** | National total (`Ambos sexos`), Section J (*Información y comunicaciones*) and CNAE `62–63` series. |
+| **Filters Applied** | National total (`Ambos sexos`), Section J (*Información y comunicaciones*), CNAE-2025 IT aggregate (*Telecomunicaciones, programación informática, consultoría, infraestructura informática y otros servicios de información*), and Division `62` (*Programación, consultoría y otras actividades relacionadas con la informática*), excluding manufacturing and radio/TV broadcasting. |
 
 **Statistical Caveats:**
 - **CNAE-2009 vs. CNAE-2025:** INE transitions tables across CNAE-2009 and CNAE-2025 encodings; `sim` detects both naming styles without altering raw payloads.
@@ -43,6 +43,7 @@ These series are never merged or summed in `.curated/`, CLI tables, or HTML char
 | :--- | :--- |
 | **Datasets** | Registered unemployment (`paro_registrado`) & registered contracts (`contratos_registrados`) |
 | **Official Open Data Portal** | `https://sede.sepe.gob.es/portalSede/datos-abiertos/catalogo-de-datos-del-SEPE.html` |
+| **Automatic Catalog Discovery** | `https://datos.gob.es/apidata/catalog/dataset/publisher/EA0041513` (discovers monthly `Demandantes_empleo_por_AE_YYYYMM_csv.csv` and `Contratos_registrados_por_AE_YYYYMM_csv.csv`) |
 | **National Catalogue** | `https://datos.gob.es/` |
 | **Direct Resource Prefix** | `https://sede.sepe.gob.es/es/portaltrabaja/resources/sede/datos_abiertos/datos` |
 | **Cadence** | Monthly (`YYYY-MM`) |

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from html import escape
+from urllib.parse import urlparse
 
 from rich import box
 from rich.table import Table
@@ -44,6 +45,24 @@ def format_citation_text(entry: SourceMetadata, *, lang: str = "en") -> str:
     )
 
 
+def format_official_link_html(entry: SourceMetadata, *, lang: str = "en") -> str:
+    """Format a compact, non-overflowing external link showing the official hostname."""
+    url = escape(entry.official_url, quote=True)
+    host = escape(urlparse(entry.official_url).hostname or entry.source.value)
+    badge = format_source_badge(entry)
+    aria = escape(
+        f"Abrir fuente oficial {badge} en una pestaña nueva"
+        if lang == "es"
+        else f"Open official source {badge} in a new tab",
+        quote=True,
+    )
+    return (
+        f'<a class="ext-link" href="{url}" title="{url}" '
+        f'target="_blank" rel="noopener noreferrer" aria-label="{aria}">'
+        f'{host} <span aria-hidden="true">↗</span></a>'
+    )
+
+
 def format_provenance_html(entry: SourceMetadata | None, *, lang: str = "en") -> str:
     """Format a uniform HTML provenance citation line sharing `format_source_badge`."""
     if entry is None:
@@ -51,13 +70,13 @@ def format_provenance_html(entry: SourceMetadata | None, *, lang: str = "en") ->
     utc_date = entry.retrieved_at.strftime("%Y-%m-%d %H:%M UTC")
     label = escape(t("report.prov_label", lang))
     badge = escape(format_source_badge(entry))
-    url = escape(entry.official_url, quote=True)
+    link_html = format_official_link_html(entry, lang=lang)
     return (
         f'<p class="source-line">'
         f"{label}: "
         f'<span class="mono">{badge}</span> · {escape(utc_date)} · '
         f'SHA-256 <span class="mono">{escape(entry.sha256[:12])}</span> · '
-        f'<a href="{url}" target="_blank" rel="noopener noreferrer">{url}</a>'
+        f"{link_html}"
         f"</p>"
     )
 

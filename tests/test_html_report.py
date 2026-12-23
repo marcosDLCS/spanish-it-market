@@ -115,3 +115,14 @@ def test_html_report_wcag_controls_landmarks_and_details(tmp_path: Path) -> None
         assert "<title>" in svg
         assert "<desc>" in svg
         assert 'role="img"' in svg
+
+    # All data tables must sit inside responsive .table-wrap containers and never render raw URL text.
+    table_count = html_en.count('<table class="data-table">')
+    wrapped_count = html_en.count('<div class="table-wrap"><table class="data-table">')
+    assert table_count > 0 and table_count == wrapped_count
+    assert ".wrap-cell" in html_en
+    assert "overflow-wrap: anywhere" in html_en
+    assert not re.search(r">https?://[^<]+</a>", html_en)
+    assert 'class="ext-link"' in html_en
+    assert "ec.europa.eu" in html_en
+    assert "www.ine.es" in html_en

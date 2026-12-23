@@ -189,3 +189,74 @@ def test_market_curator_exports_separate_taxonomies_and_blocks_tamper(tmp_path: 
     (input_dir / m1.local_path).write_bytes(b'{"bad": true}')
     with pytest.raises(CurationError, match="mismatch"):
         MarketCurator().curate(input_dir, curated_dir)
+
+
+def test_market_curator_merges_monthly_sepe_files_and_prefers_secj(tmp_path: Path) -> None:
+    input_dir = tmp_path / ".input"
+    curated_dir = tmp_path / ".curated"
+    now = datetime(2026, 12, 23, 18, 0, tzinfo=UTC)
+    manager = ManifestManager(input_dir)
+
+    ine_json = [
+        {
+            "Nombre": "Ocupados. Total Nacional. Ambos sexos. Programación, consultoría y otras actividades relacionadas con la informática. Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 563.4}],
+        },
+        {
+            "Nombre": "Ocupados. Total Nacional. Ambos sexos. Información y comunicaciones. Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 822.2}],
+        },
+    ]
+    sepe_oct = (
+        '"AA.EE. División";;"Indicadores";"Dem. Parados Hombres";"Dem. Parados Mujeres"\n'
+        '"62";"Programación";;"100";"50"\n'
+    ).encode("latin-1")
+    sepe_nov = (
+        '"AA.EE. División";;"Indicadores";"Dem. Parados Hombres";"Dem. Parados Mujeres"\n'
+        '"62";"Programación";;"120";"60"\n'
+    ).encode("latin-1")
+
+    m_ine = manager.write_snapshot(
+        source=DataSource.INE,
+        filename="ine_table_65123.json",
+        raw_bytes=json.dumps(ine_json).encode("utf-8"),
+        dataset_id="65123",
+        title="INE EPA 65123",
+        taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
+        official_url="https://www.ine.es/jaxiT3/Tabla.htm?t=65123",
+        api_url="https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65123",
+        retrieved_at=now,
+    )
+    m_oct = manager.write_snapshot(
+        source=DataSource.SEPE,
+        filename="Demandantes_empleo_por_AE_202610_csv.csv",
+        raw_bytes=sepe_oct,
+        dataset_id="demandantes_empleo_por_ae_202610_csv",
+        title="SEPE AE 2026-10",
+        taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
+        official_url="https://sede.sepe.gob.es/portalSede/datos-abiertos/catalogo-de-datos-del-SEPE.html",
+        api_url="https://sede.sepe.gob.es/es/portaltrabaja/resources/sede/datos_abiertos/datos/Demandantes_empleo_por_AE_202610_csv.csv",
+        retrieved_at=now,
+    )
+    m_nov = manager.write_snapshot(
+        source=DataSource.SEPE,
+        filename="Demandantes_empleo_por_AE_202611_csv.csv",
+        raw_bytes=sepe_nov,
+        dataset_id="demandantes_empleo_por_ae_202611_csv",
+        title="SEPE AE 2026-11",
+        taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
+        official_url="https://sede.sepe.gob.es/portalSede/datos-abiertos/catalogo-de-datos-del-SEPE.html",
+        api_url="https://sede.sepe.gob.es/es/portaltrabaja/resources/sede/datos_abiertos/datos/Demandantes_empleo_por_AE_202611_csv.csv",
+        retrieved_at=now,
+    )
+    manager.save_entries([m_ine, m_oct, m_nov])
+
+    curated = MarketCurator(window_years=5).curate(input_dir, curated_dir)
+    assert curated.sector_ine_quarterly is not None
+    # Prefers Section J (822.2) over Division 62 (563.4) even when Div 62 appears first.
+    assert curated.sector_ine_quarterly.latest_value == 822.2
+    # Two monthly SEPE files merged into one unified series!
+    assert len(curated.sepe_cnae_summaries) == 1
+    merged = curated.sepe_cnae_summaries[0]
+    assert merged.indicator_id == "sepe_cnae09_paro_registrado"
+    assert [(p.period, p.value) for p in merged.points] == [("2026-10", 150.0), ("2026-11", 180.0)]

@@ -153,3 +153,27 @@ def test_console_and_cli_report_end_to_end(tmp_path: Path, monkeypatch: pytest.M
     report_file = tmp_path / ".output" / "sim_it_market_report.html"
     assert report_file.is_file()
     assert "<!DOCTYPE html>" in report_file.read_text(encoding="utf-8")
+
+
+def test_report_clears_previous_output_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _seed_full_input(tmp_path / ".input")
+
+    out_dir = tmp_path / ".output"
+    out_dir.mkdir()
+    stale_other = out_dir / "old_report.html"
+    stale_default = out_dir / "sim_it_market_report.html"
+    stale_other.write_text("old", encoding="utf-8")
+    stale_default.write_text("old", encoding="utf-8")
+
+    res_html = runner.invoke(app, ["--plain", "report", "--lang", "en"])
+    assert res_html.exit_code == 0
+    assert not stale_other.exists()
+    assert stale_default.is_file()
+    assert "old" != stale_default.read_text(encoding="utf-8")
+
+    res_no_html = runner.invoke(app, ["--plain", "report", "--no-html"])
+    assert res_no_html.exit_code == 0
+    assert list(out_dir.iterdir()) == []

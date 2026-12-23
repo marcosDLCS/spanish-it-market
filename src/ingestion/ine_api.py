@@ -21,16 +21,25 @@ from src.ingestion.http import OfficialHttpClient
 from src.ingestion.manifest import ManifestManager
 
 INE_API_BASE: Final[str] = "https://servicios.ine.es/wstempus/js/ES"
-INE_EPA_BRANCH_TABLE_ID: Final[str] = "79281"
+INE_EPA_BRANCH_TABLE_ID: Final[str] = "65123"
 INE_PORTAL_URL_TEMPLATE: Final[str] = "https://www.ine.es/jaxiT3/Tabla.htm?t={table_id}"
 
 _QUARTER_BY_FK_PERIODO: Final[dict[int, int]] = {19: 1, 20: 2, 21: 3, 22: 4}
 _QUARTER_TEXT_PATTERN = re.compile(r"T([1-4])", re.IGNORECASE)
-_IT_BRANCH_PATTERN = re.compile(
-    r"informaci[oó]n\s+y\s+comunicaciones|secci[oó]n\s+j|\bcnae\s*(?:09|2009|25|2025)?\s*6[23]\b|\b62\b.*inform[aá]tica",
+_SECTION_J_PATTERN = re.compile(
+    r"informaci[oó]n\s+y\s+comunicaciones|secci[oó]n\s+j|"
+    r"telecomunicaciones,\s*programaci[oó]n\s+inform[aá]tica",
     re.IGNORECASE,
 )
-_BOTH_SEXES_PATTERN = re.compile(r"ambos\s+sexos|total", re.IGNORECASE)
+_DIV62_PATTERN = re.compile(
+    r"programaci[oó]n,\s*consultor[ií]a\s+y\s+otras\s+actividades\s+relacionadas\s+con\s+la\s+inform[aá]tica|"
+    r"\bcnae\s*(?:09|2009|25|2025)?\s*6[23]\b",
+    re.IGNORECASE,
+)
+_EXCLUDE_BRANCH_PATTERN = re.compile(
+    r"fabricaci[oó]n|radio\s+y\s+televisi[oó]n",
+    re.IGNORECASE,
+)
 _SPECIFIC_SEX_PATTERN = re.compile(r"\b(hombres|mujeres)\b", re.IGNORECASE)
 _PERCENT_PATTERN = re.compile(r"porcentaje|%", re.IGNORECASE)
 _PROVISIONAL_PATTERN = re.compile(r"\bprovisional\b|\bavance\b|\(p\)", re.IGNORECASE)
@@ -112,16 +121,22 @@ def parse_ine_epa_payload(
             f"Expected list of series from INE table '{metadata.dataset_id}', got {type(decoded).__name__}."
         )
 
-    matched_series: list[tuple[str, str, list[tuple[int, int, float | None, PeriodStatus]]]] = []
+    matched_series: list[
+        tuple[str, str, str, list[tuple[int, int, float | None, PeriodStatus]]]
+    ] = []
     max_year = 0
 
     for series_obj in decoded:
         if not isinstance(series_obj, dict):
             continue
         name = str(series_obj.get("Nombre", "")).strip()
-        if not name or not _IT_BRANCH_PATTERN.search(name):
+        if not name or _EXCLUDE_BRANCH_PATTERN.search(name):
             continue
-        if _SPECIFIC_SEX_PATTERN.search(name) and not _BOTH_SEXES_PATTERN.search(name):
+        if _SECTION_J_PATTERN.search(name):
+            branch_tag = "secj"
+        elif _DIV62_PATTERN.search(name):
+            branch_tag = "div62"
+        else:
             continue
         if _SPECIFIC_SEX_PATTERN.search(name):
             continue
@@ -149,14 +164,14 @@ def parse_ine_epa_payload(
                 max_year = year_raw
 
         if obs_list:
-            matched_series.append((name, unit, obs_list))
+            matched_series.append((branch_tag, name, unit, obs_list))
 
     if not matched_series or max_year == 0:
         return []
 
     min_year = max_year - max(window_years, 1) + 1
     indicators: list[MarketIndicator] = []
-    for idx, (name, unit, obs_list) in enumerate(matched_series, start=1):
+    for idx, (branch_tag, name, unit, obs_list) in enumerate(matched_series, start=1):
         filtered = sorted(
             (row for row in obs_list if row[0] >= min_year),
             key=lambda row: (row[0], row[1]),
@@ -180,7 +195,7 @@ def parse_ine_epa_payload(
         suffix = "pct" if unit == "PC_EMP" else "ths"
         indicators.append(
             MarketIndicator(
-                indicator_id=f"ine_{metadata.dataset_id}_{suffix}_{idx}",
+                indicator_id=f"ine_{metadata.dataset_id}_{branch_tag}_{suffix}_{idx}",
                 label=name,
                 taxonomy=metadata.taxonomy,
                 frequency=PeriodFrequency.QUARTERLY,

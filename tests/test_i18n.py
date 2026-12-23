@@ -10,6 +10,7 @@ from src.i18n import get_all_keys, t
 from src.presentation.story.i18n import build_story_i18n
 from src.presentation.views.common import (
     format_citation_text,
+    format_official_link_html,
     format_period_status_marker,
     format_provenance_html,
     format_source_badge,
@@ -73,6 +74,10 @@ def test_shared_provenance_and_status_formatters() -> None:
     assert "Source:" in html_en and "INE:79281 (MCP)" in html_en
     assert "Fuente:" in html_es and "https://www.ine.es/jaxiT3/Tabla.htm?t=79281" in html_es
     assert format_provenance_html(None) == ""
+    link_html = format_official_link_html(entry, lang="en")
+    assert 'href="https://www.ine.es/jaxiT3/Tabla.htm?t=79281"' in link_html
+    assert 'title="https://www.ine.es/jaxiT3/Tabla.htm?t=79281"' in link_html
+    assert ">www.ine.es <span" in link_html
 
     assert format_period_status_marker(PeriodStatus.FINAL, lang="en") == ("", "final")
     assert format_period_status_marker(PeriodStatus.PROVISIONAL, lang="en") == ("*", "provisional")

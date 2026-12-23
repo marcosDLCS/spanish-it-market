@@ -52,9 +52,9 @@ Run bare `sim` at any time to see the 80-column overview banner and command tabl
 
 | Command | Common Flags | What It Does |
 | :--- | :--- | :--- |
-| `sim fetch` | `-s/--source`, `--ine-mcp`, `--ine-mcp-url`, `--ine-mcp-cmd`, `--sepe-url`, `-y/--years`, `-l/--lang` | Downloads official snapshots into `.input/` and updates `.input/manifest.json`. |
+| `sim fetch` | `-s/--source`, `--ine-mcp`, `--ine-mcp-url`, `--ine-mcp-cmd`, `--sepe-url`, `-y/--years`, `-l/--lang` | Cleans `.input/`, downloads fresh official snapshots, and writes `.input/manifest.json`. |
 | `sim doctor` | `--stale-days`, `-l/--lang` | Audits SHA-256 checksums, schemas, staleness, and provisional/incomplete periods without modifying `.input/`. |
-| `sim report` | `-l/--lang`, `-o/--output-dir`, `--no-html`, `-y/--years` | Verifies `.input/`, exports `.curated/`, prints the 80-column Rich summary, and writes `.output/sim_it_market_report.html`. |
+| `sim report` | `-l/--lang`, `-o/--output-dir`, `--no-html`, `-y/--years` | Verifies `.input/`, exports `.curated/`, deletes previous `.output/` reports, prints the 80-column Rich summary, and writes `.output/sim_it_market_report.html`. |
 | `sim config` | `-l/--lang`, `-y/--years`, `--ine-mcp/--no-ine-mcp`, `--ine-mcp-url`, `--ine-mcp-cmd` | Inspects or persists defaults in `.sim_config.json`. |
 | `sim clean` | `--all`, `-y/--yes` | Removes generated files from `.output/` and `.curated/` (plus `.input/` when `--all` is given). |
 
@@ -72,7 +72,7 @@ sim report
 
 ## 4. INE Direct Tempus3 API vs. Optional `--ine-mcp` Adapter
 
-By default, `sim fetch` calls the official **INE Tempus3 JSON API** directly over HTTPS (`https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/79281`). No extra server or account is required.
+By default, `sim fetch` calls the official **INE Tempus3 JSON API** directly over HTTPS (`https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65123` — primary 5-year CNAE-2009 EPA series; companion CNAE-2025 table `79281` starts in 2026Q1). No extra server or account is required.
 
 If you prefer querying INE through the official open-source [`es-ine/mcp`](https://github.com/es-ine/mcp) server, pass `--ine-mcp`:
 
@@ -91,7 +91,7 @@ You can also persist this choice with `sim config --ine-mcp`. Regardless of tran
 
 ## 5. Ingesting SEPE Datos del Paro
 
-SEPE publishes monthly open-data CSV and Excel (`.xlsx`) datasets via its Sede Electrónica and `datos.gob.es`. You have two ways to ingest them:
+SEPE publishes monthly open-data CSV and Excel (`.xlsx`) datasets via its Sede Electrónica and `datos.gob.es` (publisher `EA0041513`). `sim fetch` automatically discovers monthly economic-activity CSVs (`Demandantes_empleo_por_AE_YYYYMM_csv.csv` and `Contratos_registrados_por_AE_YYYYMM_csv.csv`) when no explicit URL or local file is given. You can also supply them manually:
 
 1. **Direct allowlisted HTTPS download:**
    ```bash

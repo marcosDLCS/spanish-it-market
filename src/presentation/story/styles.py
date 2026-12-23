@@ -254,8 +254,15 @@ section.chapter {
   margin: 0.65rem 0 0;
   padding-top: 0.55rem;
   border-top: 1px dashed var(--border-subtle);
+  overflow-wrap: anywhere;
 }
-.source-line a { color: var(--accent-es); font-weight: 600; text-decoration: underline; }
+.ext-link {
+  color: var(--accent-es);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
 
 .chart-wrap {
   width: 100%;
@@ -289,12 +296,20 @@ section.chapter {
   border: 2.5px solid var(--accent-es);
 }
 
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-top: 0.75rem;
+}
 table.data-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.86rem;
   margin-top: 0.75rem;
 }
+.table-wrap table.data-table { margin-top: 0; }
+.wrap-cell { overflow-wrap: anywhere; word-break: break-word; }
 table.data-table th, table.data-table td {
   padding: 0.45rem 0.55rem;
   border-bottom: 1px solid var(--border-subtle);

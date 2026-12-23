@@ -73,7 +73,12 @@ class OfficialHttpClient:
             headers={"User-Agent": self._user_agent, "Accept": "application/json, text/csv, */*"},
         )
 
-    def get(self, url: str, params: QueryParams = None) -> RawHttpPayload:
+    def get(
+        self,
+        url: str,
+        params: QueryParams = None,
+        headers: Mapping[str, str] | None = None,
+    ) -> RawHttpPayload:
         """Perform an allowlisted HTTPS GET request, validating every redirect hop."""
         validated_url = validate_official_https_url(url)
         current_url = validated_url
@@ -82,7 +87,9 @@ class OfficialHttpClient:
         with self._build_client() as client:
             redirects_followed = 0
             while True:
-                response = self._request_with_retries(client, current_url, current_params)
+                response = self._request_with_retries(
+                    client, current_url, current_params, headers=headers
+                )
                 if response.is_redirect:
                     location = response.headers.get("location")
                     if not location:
@@ -119,11 +126,12 @@ class OfficialHttpClient:
         client: httpx.Client,
         url: str,
         params: QueryParams,
+        headers: Mapping[str, str] | None = None,
     ) -> httpx.Response:
         last_error: Exception | None = None
         for attempt in range(self._max_retries + 1):
             try:
-                response = client.get(url, params=params)
+                response = client.get(url, params=params, headers=headers)
             except httpx.TransportError as exc:
                 last_error = exc
                 if attempt >= self._max_retries:

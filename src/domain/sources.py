@@ -87,6 +87,9 @@ EU27_MEMBER_CODES: Final[tuple[str, ...]] = (
 
 SEPE_IT_CNO11_PREFIXES: Final[tuple[str, ...]] = ("271", "272", "381", "382")
 SEPE_IT_CNAE09_DIVISIONS: Final[tuple[str, ...]] = ("62", "63")
+SEPE_DATOS_GOB_CATALOG_URL: Final[str] = (
+    "https://datos.gob.es/apidata/catalog/dataset/publisher/EA0041513"
+)
 
 
 def validate_official_https_url(url: str) -> str:
@@ -129,17 +132,30 @@ class DatasetDescriptor:
 
 
 OFFICIAL_DATASETS: Final[dict[str, DatasetDescriptor]] = {
+    "ine_epa_65123": DatasetDescriptor(
+        source=DataSource.INE,
+        dataset_id="65123",
+        title="INE EPA — Employed persons by sex and economic activity (CNAE-2009 Section J)",
+        taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
+        frequency=PeriodFrequency.QUARTERLY,
+        official_url="https://www.ine.es/jaxiT3/Tabla.htm?t=65123",
+        api_url="https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65123",
+        description=(
+            "Primary 5-year quarterly Labour Force Survey (EPA) employment by CNAE-2009 economic "
+            "activity branch (Section J: Information and communications / Division 62)."
+        ),
+    ),
     "ine_epa_79281": DatasetDescriptor(
         source=DataSource.INE,
         dataset_id="79281",
-        title="INE EPA — Employed persons by sex and economic activity (Section J)",
+        title="INE EPA — Employed persons by sex and economic activity (CNAE-2025)",
         taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
         frequency=PeriodFrequency.QUARTERLY,
         official_url="https://www.ine.es/jaxiT3/Tabla.htm?t=79281",
         api_url="https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/79281",
         description=(
-            "Quarterly Labour Force Survey (EPA) employment by economic activity branch "
-            "(Section J: Information and communications / CNAE 62–63)."
+            "Companion CNAE-2025 quarterly Labour Force Survey (EPA) employment table starting in "
+            "2026Q1 (telecommunications, programming, consultancy, and IT infrastructure)."
         ),
     ),
     "sepe_paro_cno11": DatasetDescriptor(

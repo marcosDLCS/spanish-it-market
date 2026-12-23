@@ -65,19 +65,23 @@ def render_console_report(curated: CuratedDataset, *, lang: str = "en") -> None:
         f"{t('report.kpi_eu_rank', lang)}: [primary]{rank_txt}[/primary]",
         f"{t('report.kpi_ine_sector', lang)}: [primary]{ine_txt}[/primary]{ine_period}",
     ]
-    if curated.sepe_cno_summaries:
-        s0 = curated.sepe_cno_summaries[0]
-        sepe_val = _mark_status(_fmt_num(s0.latest_value, 0), s0.latest_status, lang)
-        kpi_lines.append(
-            f"{t('report.kpi_sepe_cno', lang)}: [primary]{sepe_val}[/primary] "
-            f"({s0.latest_period or '—'})"
+    for summary in curated.sepe_cno_summaries:
+        label = (
+            t("report.kpi_sepe_cno", lang)
+            if "paro" in summary.indicator_id
+            else f"SEPE CNO ({summary.unit})"
         )
-    if curated.sepe_cnae_summaries:
-        c0 = curated.sepe_cnae_summaries[0]
-        sepe_cval = _mark_status(_fmt_num(c0.latest_value, 0), c0.latest_status, lang)
+        sepe_val = _mark_status(_fmt_num(summary.latest_value, 0), summary.latest_status, lang)
+        kpi_lines.append(f"{label}: [primary]{sepe_val}[/primary] ({summary.latest_period or '—'})")
+    for summary in curated.sepe_cnae_summaries:
+        label = (
+            t("report.kpi_sepe_cnae", lang)
+            if "paro" in summary.indicator_id
+            else f"SEPE CNAE 62-63 ({summary.unit})"
+        )
+        sepe_cval = _mark_status(_fmt_num(summary.latest_value, 0), summary.latest_status, lang)
         kpi_lines.append(
-            f"{t('report.kpi_sepe_cnae', lang)}: [primary]{sepe_cval}[/primary] "
-            f"({c0.latest_period or '—'})"
+            f"{label}: [primary]{sepe_cval}[/primary] ({summary.latest_period or '—'})"
         )
 
     con.print(

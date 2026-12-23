@@ -17,6 +17,7 @@ from src.presentation.story.i18n import build_story_i18n
 from src.presentation.story.scripts import render_story_script
 from src.presentation.story.styles import SIM_CSS_STYLES, SIM_FAVICON_DATA_URI
 from src.presentation.views.common import (
+    format_official_link_html,
     format_period_status_marker,
     format_provenance_html,
 )
@@ -126,12 +127,12 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         ch1_details_html = (
             f'<details class="data-details">'
             f'<summary data-i18n="details_ch1">{escape(ui["details_ch1"])}</summary>'
-            f'<table class="data-table"><thead><tr>'
+            f'<div class="table-wrap"><table class="data-table"><thead><tr>'
             f'<th data-i18n="col_period">{escape(ui["col_period"])}</th>'
             f'<th class="num" data-i18n="col_es_val">{escape(ui["col_es_val"])}</th>'
             f'<th class="num" data-i18n="col_eu_val">{escape(ui["col_eu_val"])}</th>'
             f'<th data-i18n="col_status">{escape(ui["col_status"])}</th>'
-            f"</tr></thead><tbody>{ch1_rows}</tbody></table></details>"
+            f"</tr></thead><tbody>{ch1_rows}</tbody></table></div></details>"
         )
 
     ch2_svg = (
@@ -191,12 +192,12 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         ch3_details_html = (
             f'<details class="data-details">'
             f'<summary data-i18n="details_ch3">{escape(ui["details_ch3"])}</summary>'
-            f'<table class="data-table"><thead><tr>'
+            f'<div class="table-wrap"><table class="data-table"><thead><tr>'
             f'<th data-i18n="col_period">{escape(ui["col_period"])}</th>'
             f'<th class="num" data-i18n="col_value">{escape(ui["col_value"])}</th>'
             f'<th data-i18n="col_unit">{escape(ui["col_unit"])}</th>'
             f'<th data-i18n="col_status">{escape(ui["col_status"])}</th>'
-            f"</tr></thead><tbody>{ch3_rows}</tbody></table></details>"
+            f"</tr></thead><tbody>{ch3_rows}</tbody></table></div></details>"
         )
 
     sepe_summaries = (*curated.sepe_cno_summaries, *curated.sepe_cnae_summaries)
@@ -211,8 +212,16 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
             + "</div>"
             for s in sepe_summaries
         )
-        sepe_sources = "".join(
-            format_provenance_html(entry, lang=active_lang) for entry in sepe_entries
+        sepe_sources = (
+            format_provenance_html(sepe_entries[-1], lang=active_lang)
+            + (
+                f'<p class="kpi-meta">{len(sepe_entries)} SEPE snapshot file(s) '
+                "verified individually in Chapter 5.</p>"
+                if len(sepe_entries) > 1
+                else ""
+            )
+            if sepe_entries
+            else ""
         )
     else:
         sepe_blocks = f'<p class="kpi-meta" data-i18n="ch4_empty">{escape(ui["ch4_empty"])}</p>'
@@ -221,12 +230,11 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
     prov_rows = "".join(
         "<tr>"
         f'<td class="mono">{escape(entry.source.value.upper())}</td>'
-        f'<td class="mono">{escape(entry.dataset_id)}</td>'
-        f'<td class="mono">{escape(entry.taxonomy.value)}</td>'
+        f'<td class="mono wrap-cell">{escape(entry.dataset_id)}</td>'
+        f'<td class="mono wrap-cell">{escape(entry.taxonomy.value)}</td>'
         f"<td>{escape(entry.retrieved_at.strftime('%Y-%m-%d %H:%M'))}</td>"
         f'<td class="mono">{escape(entry.sha256[:16])}</td>'
-        f'<td><a href="{escape(entry.official_url, quote=True)}" '
-        f'target="_blank" rel="noopener noreferrer">{escape(entry.official_url)}</a></td>'
+        f"<td>{format_official_link_html(entry, lang=active_lang)}</td>"
         "</tr>"
         for entry in curated.manifest.entries
     )
@@ -324,7 +332,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         <span class="badge badge-isco" data-i18n="ch2_badge">{escape(ui["ch2_badge"])}</span>
       </div>
       <div class="chart-wrap">{ch2_svg}</div>
-      <table class="data-table">
+      <div class="table-wrap"><table class="data-table">
         <thead>
           <tr>
             <th data-i18n="col_geo">{escape(ui["col_geo"])}</th>
@@ -336,7 +344,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
           </tr>
         </thead>
         <tbody>{peer_rows_html}</tbody>
-      </table>
+      </table></div>
       <p class="kpi-meta" data-i18n="ch2_note">{escape(ui["ch2_note"])}</p>
       {format_provenance_html(euro_ict_meta, lang=active_lang)}
     </section>
@@ -367,7 +375,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         <h2 id="ch5-heading" data-i18n="ch5_title">{escape(ui["ch5_title"])}</h2>
       </div>
       <p data-i18n="ch5_intro">{escape(ui["ch5_intro"])}</p>
-      <table class="data-table">
+      <div class="table-wrap"><table class="data-table">
         <thead>
           <tr>
             <th data-i18n="col_source">{escape(ui["col_source"])}</th>
@@ -379,7 +387,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
           </tr>
         </thead>
         <tbody>{prov_rows}</tbody>
-      </table>
+      </table></div>
     </section>
   </main>
 

@@ -126,3 +126,41 @@ def test_ine_mcp_client_stdio_callable_and_url_guard(tmp_path: Path) -> None:
 
     with pytest.raises(ValidationError, match="HTTPS or loopback"):
         IneMcpClient(mcp_url="http://remote.example.com/mcp")
+
+
+def test_ine_real_65123_and_79281_series_filtering(tmp_path: Path) -> None:
+    # Mirrors exact INE 65123 (CNAE-2009) & 79281 (CNAE-2025) series labels.
+    real_series = [
+        {
+            "Nombre": "Ocupados. Total Nacional. Ambos sexos. Fabricación de productos informáticos, electrónicos y ópticos. Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 43.1}],
+        },
+        {
+            "Nombre": "Ocupados. Total Nacional. Ambos sexos. Actividades de programación y emisión de radio y televisión. Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 33.9}],
+        },
+        {
+            "Nombre": "Ocupados. Total Nacional. Ambos sexos. Información y comunicaciones. Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 822.2}],
+        },
+        {
+            "Nombre": "Ocupados. Total Nacional. Ambos sexos. Programación, consultoría y otras actividades relacionadas con la informática. Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 563.4}],
+        },
+        {
+            "Nombre": "Ocupados. Total Nacional. Ambos sexos. Telecomunicaciones, programación informática, consultoría, infraestructura informática y otros servicios de información. Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 678.0}],
+        },
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=real_series)
+
+    client = IneApiClient(http_client=OfficialHttpClient(transport=httpx.MockTransport(handler)))
+    meta, indicators = client.fetch_table(tmp_path)  # default table = 65123
+    assert meta.dataset_id == "65123"
+    # Manufacturing and radio/TV excluded; Section J, Division 62, and CNAE-2025 aggregate kept.
+    assert len(indicators) == 3
+    ids = [i.indicator_id for i in indicators]
+    assert any("_secj_" in i for i in ids)
+    assert any("_div62_" in i for i in ids)

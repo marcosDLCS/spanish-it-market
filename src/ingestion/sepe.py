@@ -1,21 +1,23 @@
-"""SEPE Datos del Paro CSV/XLSX parser and official HTTPS downloader."""
+"""SEPE Datos del Paro CSV/XLSX parser, catalog discovery, and HTTPS downloader."""
 
 from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
 import openpyxl
 
-from src.domain.exceptions import IngestionError
+from src.domain.exceptions import IngestionError, ValidationError
 from src.domain.models import MarketIndicator, SourceMetadata, TimeSeriesPoint
 from src.domain.sources import (
+    SEPE_DATOS_GOB_CATALOG_URL,
     SEPE_IT_CNAE09_DIVISIONS,
     SEPE_IT_CNO11_PREFIXES,
     SPAIN_GEO_CODE,
@@ -23,6 +25,7 @@ from src.domain.sources import (
     PeriodFrequency,
     PeriodStatus,
     TaxonomyScope,
+    validate_official_https_url,
 )
 from src.ingestion.http import OfficialHttpClient
 from src.ingestion.manifest import ManifestManager
@@ -52,6 +55,7 @@ _SPANISH_MONTHS: Final[dict[str, int]] = {
     "diciembre": 12,
 }
 _PERIOD_YM_RE = re.compile(r"(\d{4})[-/_]?(\d{2})")
+_FILENAME_YM_RE = re.compile(r"_((?:20)\d{2})(0[1-9]|1[0-2])(?:_|\.)")
 _CODE_DIGITS_RE = re.compile(r"(\d{2,4})")
 
 
@@ -68,10 +72,15 @@ def _normalize_header(value: str) -> str:
     )
 
 
-def _find_column(headers: dict[str, int], candidates: Sequence[str]) -> int | None:
+def _find_column(
+    headers: dict[str, int],
+    candidates: Sequence[str],
+    *,
+    exclude: Sequence[str] = (),
+) -> int | None:
     for name in candidates:
         for header, idx in headers.items():
-            if name in header:
+            if name in header and not any(ex in header for ex in exclude):
                 return idx
     return None
 
@@ -93,6 +102,14 @@ def _parse_year_month(raw: str) -> tuple[int, int] | None:
         if 2000 <= year <= 2100 and 1 <= month <= 12:
             return year, month
     return None
+
+
+def _extract_filename_period(filename: str) -> tuple[int, int] | None:
+    """Extract YYYYMM period embedded in SEPE filenames like *_202611_csv.csv."""
+    match = _FILENAME_YM_RE.search(filename)
+    if not match:
+        return None
+    return int(match.group(1)), int(match.group(2))
 
 
 def _parse_numeric(raw: object) -> float | None:
@@ -157,13 +174,49 @@ def _read_tabular_rows(raw_bytes: bytes, filename: str) -> list[list[str]]:
 
 def _locate_header_index(rows: list[list[str]]) -> int:
     """Skip SEPE banner/title rows to locate the first tabular header row."""
-    keywords = ("mes", "periodo", "fecha", "cno", "cnae", "ocupacion", "actividad", "paro", "total")
+    keywords = (
+        "mes",
+        "periodo",
+        "fecha",
+        "cno",
+        "cnae",
+        "aa.ee",
+        "division",
+        "indicadores",
+        "ocupacion",
+        "actividad",
+        "parados",
+        "paro",
+        "contratos",
+        "total",
+    )
     for idx, row in enumerate(rows[:25]):
         joined = " ".join(_normalize_header(cell) for cell in row if cell)
         hits = sum(1 for kw in keywords if kw in joined)
         if hits >= 2 and len([c for c in row if c]) >= 3:
             return idx
     raise IngestionError("Could not locate a valid header row in SEPE dataset.")
+
+
+def _sum_row_columns(
+    data_row: Sequence[str],
+    total_col: int | None,
+    split_cols: Sequence[int],
+) -> float | None:
+    """Return total column value or sum non-null split columns (e.g. Hombres + Mujeres)."""
+    if total_col is not None and total_col < len(data_row):
+        return _parse_numeric(data_row[total_col])
+    if not split_cols:
+        return None
+    found = False
+    subtotal = 0.0
+    for col in split_cols:
+        if col < len(data_row):
+            val = _parse_numeric(data_row[col])
+            if val is not None:
+                subtotal += val
+                found = True
+    return subtotal if found else None
 
 
 def _build_monthly_indicators(
@@ -182,15 +235,50 @@ def _build_monthly_indicators(
         _normalize_header(col): idx for idx, col in enumerate(rows[header_idx]) if col.strip()
     }
 
-    period_col = _find_column(header_map, ("codigo mes", "mes", "periodo", "fecha"))
+    period_col = _find_column(
+        header_map,
+        ("codigo mes", "mes", "periodo", "fecha"),
+        exclude=("meses", "duracion", "antiguedad", "parado", "contrato"),
+    )
+    filename_ym = _extract_filename_period(filename) if period_col is None else None
     cno_col = _find_column(header_map, ("cno", "ocupacion"))
-    cnae_col = _find_column(header_map, ("cnae", "actividad", "seccion"))
-    unemp_col = _find_column(header_map, ("total paro", "paro registrado", "paro"))
-    contract_col = _find_column(header_map, ("total contrato", "contratos"))
+    cnae_col = _find_column(header_map, ("cnae", "aa.ee", "division", "actividad", "seccion"))
+
+    sex_age_excludes = (
+        "hombres",
+        "mujeres",
+        "joven",
+        "anos",
+        "mayores",
+        "meses",
+        "espanol",
+        "extranj",
+        "indefin",
+        "tempor",
+    )
+    unemp_total_col = _find_column(
+        header_map,
+        ("total paro", "paro registrado", "paro"),
+        exclude=sex_age_excludes,
+    )
+    unemp_male_col = _find_column(header_map, ("parados hombres",))
+    unemp_female_col = _find_column(header_map, ("parados mujeres",))
+    unemp_split_cols = tuple(c for c in (unemp_male_col, unemp_female_col) if c is not None)
+
+    contract_total_col = _find_column(
+        header_map,
+        ("total contrato", "contratos"),
+        exclude=sex_age_excludes,
+    )
+    contract_male_col = _find_column(header_map, ("contratos hombres",))
+    contract_female_col = _find_column(header_map, ("contratos mujeres",))
+    contract_split_cols = tuple(
+        c for c in (contract_male_col, contract_female_col) if c is not None
+    )
 
     is_cno_scope = metadata.taxonomy is TaxonomyScope.ICT_SPECIALISTS_ISCO
     code_col = cno_col if is_cno_scope else cnae_col
-    if period_col is None or code_col is None:
+    if code_col is None or (period_col is None and filename_ym is None):
         return []
 
     unemp_totals: dict[tuple[int, int], float] = defaultdict(float)
@@ -198,7 +286,7 @@ def _build_monthly_indicators(
     max_year = 0
 
     for data_row in rows[header_idx + 1 :]:
-        if len(data_row) <= max(period_col, code_col):
+        if len(data_row) <= code_col:
             continue
         code = _extract_leading_code(data_row[code_col])
         if is_cno_scope:
@@ -208,21 +296,25 @@ def _build_monthly_indicators(
             if not any(code.startswith(div) for div in SEPE_IT_CNAE09_DIVISIONS):
                 continue
 
-        ym = _parse_year_month(data_row[period_col])
+        if period_col is not None:
+            if len(data_row) <= period_col:
+                continue
+            ym = _parse_year_month(data_row[period_col])
+        else:
+            ym = filename_ym
         if ym is None:
             continue
         year, month = ym
         if year > max_year:
             max_year = year
 
-        if unemp_col is not None and unemp_col < len(data_row):
-            val = _parse_numeric(data_row[unemp_col])
-            if val is not None:
-                unemp_totals[(year, month)] += val
-        if contract_col is not None and contract_col < len(data_row):
-            val = _parse_numeric(data_row[contract_col])
-            if val is not None:
-                contract_totals[(year, month)] += val
+        unemp_val = _sum_row_columns(data_row, unemp_total_col, unemp_split_cols)
+        if unemp_val is not None:
+            unemp_totals[(year, month)] += unemp_val
+
+        contract_val = _sum_row_columns(data_row, contract_total_col, contract_split_cols)
+        if contract_val is not None:
+            contract_totals[(year, month)] += contract_val
 
     if max_year == 0:
         return []
@@ -283,7 +375,7 @@ def _build_monthly_indicators(
 def _infer_taxonomy_from_file(filename: str, raw_bytes: bytes) -> TaxonomyScope:
     """Infer whether a SEPE snapshot represents CNO-11 occupations or CNAE-09 divisions."""
     name_lower = filename.lower()
-    if "cnae" in name_lower or "actividad" in name_lower:
+    if "cnae" in name_lower or "actividad" in name_lower or "_por_ae_" in name_lower:
         return TaxonomyScope.IT_SECTOR_NACE_J62
     if "cno" in name_lower or "ocupacion" in name_lower:
         return TaxonomyScope.ICT_SPECIALISTS_ISCO
@@ -292,18 +384,88 @@ def _infer_taxonomy_from_file(filename: str, raw_bytes: bytes) -> TaxonomyScope:
         try:
             idx = _locate_header_index(rows)
             joined = " ".join(_normalize_header(c) for c in rows[idx])
-            if "cnae" in joined or "actividad" in joined:
+            if (
+                "cnae" in joined
+                or "aa.ee" in joined
+                or "division" in joined
+                or "actividad" in joined
+            ):
                 return TaxonomyScope.IT_SECTOR_NACE_J62
         except IngestionError:
             pass
     return TaxonomyScope.ICT_SPECIALISTS_ISCO
 
 
+def _extract_dataset_title(item: Mapping[str, object]) -> str:
+    title = item.get("title", "")
+    if isinstance(title, list) and title:
+        first = title[0]
+        if isinstance(first, Mapping):
+            return str(first.get("_value", ""))
+    return str(title)
+
+
 class SepeClient:
-    """Client for downloading and parsing official SEPE Datos del Paro CSV/XLSX datasets."""
+    """Client for discovering, downloading, and parsing official SEPE Datos del Paro datasets."""
 
     def __init__(self, http_client: OfficialHttpClient | None = None) -> None:
         self._http = http_client or OfficialHttpClient()
+
+    def discover_official_ae_csv_urls(self, *, window_years: int = 5) -> list[str]:
+        """Discover monthly SEPE economic-activity CSV URLs from datos.gob.es (EA0041513)."""
+        payload = self._http.get(
+            SEPE_DATOS_GOB_CATALOG_URL,
+            params={"_pageSize": 50},
+            headers={"Accept": "application/json"},
+        )
+        try:
+            decoded: object = json.loads(payload.content.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise IngestionError(f"Invalid JSON from datos.gob.es SEPE catalog: {exc}") from exc
+        if not isinstance(decoded, Mapping):
+            return []
+        result = decoded.get("result")
+        if not isinstance(result, Mapping):
+            return []
+        items = result.get("items")
+        if not isinstance(items, list):
+            return []
+
+        discovered: list[tuple[int, str]] = []
+        max_year = 0
+        for item in items:
+            if not isinstance(item, Mapping):
+                continue
+            title = _normalize_header(_extract_dataset_title(item))
+            if "actividad econ" not in title:
+                continue
+            dists = item.get("distribution")
+            dist_list = (
+                [dists]
+                if isinstance(dists, Mapping)
+                else (dists if isinstance(dists, list) else [])
+            )
+            for dist in dist_list:
+                if not isinstance(dist, Mapping):
+                    continue
+                raw_url = dist.get("accessURL")
+                if not isinstance(raw_url, str) or not raw_url.lower().endswith(".csv"):
+                    continue
+                try:
+                    valid_url = validate_official_https_url(raw_url)
+                except ValidationError:
+                    continue
+                ym = _extract_filename_period(Path(valid_url).name)
+                year = ym[0] if ym else 0
+                if year > max_year:
+                    max_year = year
+                discovered.append((year, valid_url))
+
+        if not discovered:
+            return []
+        min_year = max_year - max(window_years, 1) + 1 if max_year > 0 else 0
+        urls = {url for year, url in discovered if year == 0 or year >= min_year}
+        return sorted(urls)
 
     def fetch_from_urls(
         self,

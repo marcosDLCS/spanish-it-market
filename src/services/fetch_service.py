@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from src.config import clear_directory
 from src.domain.exceptions import ValidationError
 from src.domain.models import MarketIndicator, ProvenanceManifest, SourceMetadata
 from src.domain.sources import DataSource
@@ -75,6 +76,9 @@ class FetchService:
         if not selected:
             raise ValidationError("At least one data source must be selected.")
 
+        # Always start from a clean .input/ folder so stale snapshots cannot linger.
+        clear_directory(input_dir)
+
         items: list[FetchItemResult] = []
         new_entries: list[SourceMetadata] = []
 
@@ -110,6 +114,16 @@ class FetchService:
                     input_dir,
                     window_years=window_years,
                 )
+                if not sepe_pairs:
+                    discovered_urls = self._sepe.discover_official_ae_csv_urls(
+                        window_years=window_years
+                    )
+                    if discovered_urls:
+                        sepe_pairs = self._sepe.fetch_from_urls(
+                            input_dir,
+                            discovered_urls,
+                            window_years=window_years,
+                        )
             if sepe_pairs:
                 for meta, indicators in sepe_pairs:
                     new_entries.append(meta)
