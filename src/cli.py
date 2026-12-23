@@ -229,11 +229,117 @@ def clean_cmd(
 
 
 @app.command("fetch")
-def fetch_cmd() -> None:
+def fetch_cmd(
+    source: list[str] | None = typer.Option(
+        None,
+        "--source",
+        "-s",
+        help="Source(s) to fetch: ine, sepe, eurostat (repeat flag or omit for all).",
+    ),
+    ine_mcp: bool | None = typer.Option(
+        None,
+        "--ine-mcp/--no-ine-mcp",
+        help="Query INE via optional es-ine/mcp adapter instead of direct Tempus3 API.",
+    ),
+    ine_mcp_url: str | None = typer.Option(
+        None,
+        "--ine-mcp-url",
+        help="Streamable HTTP endpoint URL for es-ine/mcp.",
+    ),
+    ine_mcp_cmd: str | None = typer.Option(
+        None,
+        "--ine-mcp-cmd",
+        help="Local stdio command for es-ine/mcp.",
+    ),
+    sepe_url: list[str] | None = typer.Option(
+        None,
+        "--sepe-url",
+        help="Official allowlisted HTTPS URL(s) for SEPE Datos del Paro CSV/XLSX files.",
+    ),
+    years: int | None = typer.Option(
+        None,
+        "--years",
+        "-y",
+        help="Rolling window length in years anchored to latest published period.",
+    ),
+    lang: str | None = typer.Option(
+        None,
+        "--lang",
+        "-l",
+        help="Override display language ('en' or 'es').",
+    ),
+) -> None:
     """Download official INE, SEPE, and Eurostat snapshots into .input/."""
+    from src.domain.exceptions import ValidationError
+    from src.domain.sources import DataSource
+    from src.services.fetch_service import ALL_SOURCES, FetchService
+
     with _cli_error_boundary():
         cfg = load_config()
-        get_console().print(f"[warning]{t('status.pending_fetch', cfg.language)}[/warning]")
+        active_lang = normalize_language_code(lang) if lang else cfg.language
+        window_years = validate_window_years(years) if years is not None else cfg.window_years
+        use_mcp = cfg.ine_mcp_enabled if ine_mcp is None else ine_mcp
+        mcp_url = ine_mcp_url if ine_mcp_url is not None else cfg.ine_mcp_url
+        mcp_cmd = ine_mcp_cmd if ine_mcp_cmd is not None else cfg.ine_mcp_command
+
+        if source:
+            selected: list[DataSource] = []
+            for item in source:
+                try:
+                    selected.append(DataSource(item.strip().lower()))
+                except ValueError as exc:
+                    raise ValidationError(
+                        f"Unknown source '{item}'. Valid options: ine, sepe, eurostat."
+                    ) from exc
+            target_sources: tuple[DataSource, ...] = tuple(selected)
+        else:
+            target_sources = ALL_SOURCES
+
+        service = FetchService()
+        summary = service.fetch(
+            Path(cfg.input_dir),
+            sources=target_sources,
+            window_years=window_years,
+            use_ine_mcp=use_mcp,
+            ine_mcp_url=mcp_url,
+            ine_mcp_command=mcp_cmd,
+            sepe_urls=tuple(sepe_url or ()),
+        )
+        _render_fetch_summary(summary, active_lang)
+
+
+def _render_fetch_summary(summary: object, lang: str) -> None:
+    """Render an 80-column Rich ingestion summary table."""
+    from src.services.fetch_service import FetchSummary
+
+    assert isinstance(summary, FetchSummary)
+    box_style = box.ASCII if is_plain_mode() else box.ROUNDED
+    table = Table(title=t("fetch.summary_title", lang), box=box_style, width=80)
+    table.add_column(t("fetch.col_source", lang), style="code", no_wrap=True, width=9)
+    table.add_column(t("fetch.col_dataset", lang), no_wrap=True, width=18)
+    table.add_column(t("fetch.col_scope", lang), no_wrap=True, width=21)
+    table.add_column(t("fetch.col_points", lang), justify="right", no_wrap=True, width=5)
+    table.add_column(t("fetch.col_sha", lang), style="muted", no_wrap=True, width=12)
+    table.add_column(t("fetch.col_status", lang), no_wrap=True, width=6)
+
+    for item in summary.items:
+        status_label = (
+            t("fetch.status_ok", lang) if item.status == "OK" else t("fetch.status_skipped", lang)
+        )
+        table.add_row(
+            item.source.value,
+            item.dataset_id[:18],
+            item.taxonomy[:21],
+            str(item.point_count),
+            item.sha256_short,
+            status_label,
+        )
+    con = get_console()
+    con.print(table)
+    if summary.manifest_path and summary.manifest:
+        con.print(
+            f"[success]{t('fetch.manifest_written', lang, path=summary.manifest_path, count=len(summary.manifest.entries))}[/success]"
+        )
 
 
 @app.command("doctor")

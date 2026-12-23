@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `ARCH-2` | `P1` | `Architecture` | Data Truth & Provenance | Official Data Ingestion Clients & Immutable Provenance Manifest (INE, SEPE, Eurostat) |
 | `SEC-1` | `P1` | `Security` | Data Truth & Provenance / Security | Repository Hygiene, Secret Scanner & Official HTTPS Allowlist (`src/security.py`) |
 | `FEAT-1` | `P1` | `Features` | Data Truth & Provenance | Data Integrity Auditor (`sim doctor`) & Curation Engine |
 | `FEAT-2` | `P1` | `Features` | Awesome / Differential Design | 80-Column Rich Console Summary & Self-Contained Single-Page HTML Report (`sim report`) |
@@ -61,13 +60,7 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 ## 🏗️ Architecture
 
-### `ARCH-2` (`P1`) — Official Data Ingestion Clients & Immutable Provenance Manifest (INE, SEPE, Eurostat)
-- **Goal:** Fetch unaltered official data from INE, SEPE, and Eurostat into untracked `.input/` directories with full cryptographic and citation provenance.
-- **Target Components:** `src/ingestion/ine_api.py`, `src/ingestion/ine_mcp.py`, `src/ingestion/sepe.py`, `src/ingestion/eurostat.py`, `src/ingestion/manifest.py`, `src/services/fetch_service.py`, and `tests/`.
-- **Acceptance Criteria:**
-  1. `ine_api.py` queries the direct INE Tempus3 JSON API by default; `ine_mcp.py` provides an optional `--ine-mcp` adapter compatible with `es-ine/mcp`.
-  2. `sepe.py` ingests SEPE Datos del Paro datasets filtered to IT CNO-11 occupations and CNAE-09 62–63; `eurostat.py` queries Eurostat JSON-stat (`isoc_sks_itspt` and NACE Rev.2 J/J62) for `ES`, `EU27_2020`, the 8 peer countries (`DE`, `FR`, `IT`, `NL`, `PL`, `IE`, `SE`, `PT`), and all 27 EU member states for exact EU-27 ranking.
-  3. Raw payloads are persisted untouched in `.input/<source>/` and recorded in `.input/manifest.json` with endpoint/table ID, official URL, UTC retrieval timestamp, and SHA-256 checksum; all tests run deterministically offline via mocks.
+_No pending tasks._
 
 ---
 

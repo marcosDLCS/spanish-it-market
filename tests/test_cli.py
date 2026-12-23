@@ -52,6 +52,6 @@ def test_cli_config_invalid_lang_exits_cleanly(
 
 def test_cli_pending_commands_exit_zero(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
-    for cmd in ("fetch", "doctor", "report"):
+    for cmd in ("doctor", "report"):
         res = runner.invoke(app, [cmd])
         assert res.exit_code == 0
