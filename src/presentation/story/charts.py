@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from html import escape
 
 from src.curation.metrics import (
@@ -72,7 +72,7 @@ def _line_series_svg(
     *,
     color: str,
     x_for_idx: dict[str, float],
-    y_for_val: object,
+    y_for_val: Callable[[float], float],
     baseline_y: float | None = None,
     area_grad_id: str | None = None,
     stroke_width: float = 2.4,
@@ -82,7 +82,6 @@ def _line_series_svg(
     tuple[float, float, float, PeriodStatus, str] | None,
 ]:
     """Render connected SVG path(s), optional area fill, and accessible point markers."""
-    assert callable(y_for_val)
     segments: list[list[tuple[float, float]]] = []
     current: list[tuple[float, float]] = []
     markers: list[str] = []

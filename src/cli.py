@@ -5,7 +5,11 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
+
+if TYPE_CHECKING:
+    from src.ingestion.doctor import DoctorReport
+    from src.services.fetch_service import FetchSummary
 
 import typer
 from rich import box
@@ -326,11 +330,8 @@ def fetch_cmd(
         _render_fetch_summary(summary, active_lang)
 
 
-def _render_fetch_summary(summary: object, lang: str) -> None:
+def _render_fetch_summary(summary: FetchSummary, lang: str) -> None:
     """Render an 80-column Rich ingestion summary table."""
-    from src.services.fetch_service import FetchSummary
-
-    assert isinstance(summary, FetchSummary)
     box_style = box.ASCII if is_plain_mode() else box.ROUNDED
     table = Table(title=t("fetch.summary_title", lang), box=box_style, width=80)
     table.add_column(t("fetch.col_source", lang), style="code", no_wrap=True, width=9)
@@ -390,11 +391,10 @@ def doctor_cmd(
             raise typer.Exit(code=1)
 
 
-def _render_doctor_report(report: object, lang: str) -> None:
+def _render_doctor_report(report: DoctorReport, lang: str) -> None:
     """Render an 80-column Rich audit table and actionable diagnostic lines."""
-    from src.ingestion.doctor import AuditSeverity, DoctorReport
+    from src.ingestion.doctor import AuditSeverity
 
-    assert isinstance(report, DoctorReport)
     con = get_console()
     if not report.manifest_valid:
         con.print(f"[danger]{report.manifest_error}[/danger]")

@@ -287,3 +287,15 @@ def test_report_renders_ict_cno_65134_and_sepe_5y_charts_and_tables(
     assert 'data-i18n="details_ch3_ict"' in html
     assert 'data-i18n="details_ch4_unemp"' in html
     assert 'data-i18n="details_ch4_contracts"' in html
+
+
+def test_shared_number_and_signed_formatters() -> None:
+    from src.presentation.views.common import format_number, format_signed
+
+    assert format_number(None) == "—"
+    assert format_number(1234.56, 1, "k") == "1,234.6k"
+    assert format_number(46453.0, 0) == "46,453"
+    assert format_signed(None) == "—"
+    assert format_signed(1.25, 2, " pp") == "+1.25 pp"
+    assert format_signed(-0.4, 2, " pp") == "-0.40 pp"
+    assert format_signed(0.0, 1, "%") == "0.0%"

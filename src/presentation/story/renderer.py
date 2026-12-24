@@ -19,9 +19,15 @@ from src.presentation.story.i18n import build_story_i18n
 from src.presentation.story.scripts import render_story_script
 from src.presentation.story.styles import SIM_CSS_STYLES, SIM_FAVICON_DATA_URI
 from src.presentation.views.common import (
+    format_number as _fmt,
+)
+from src.presentation.views.common import (
     format_official_link_html,
     format_period_status_marker,
     format_provenance_html,
+)
+from src.presentation.views.common import (
+    format_signed as _fmt_signed,
 )
 from src.version import get_version
 
@@ -31,19 +37,6 @@ _SEPE_MONTHLY_TITLE_KEYS: dict[str, str] = {
     "sepe_cnae09_paro_registrado": "sepe_title_cnae_unemp",
     "sepe_cnae09_contratos_registrados": "sepe_title_cnae_contracts",
 }
-
-
-def _fmt(val: float | None, decimals: int = 1, suffix: str = "") -> str:
-    if val is None:
-        return "—"
-    return f"{val:,.{decimals}f}{suffix}"
-
-
-def _fmt_signed(val: float | None, decimals: int = 2, suffix: str = "") -> str:
-    if val is None:
-        return "—"
-    sign = "+" if val > 0 else ""
-    return f"{sign}{val:.{decimals}f}{suffix}"
 
 
 def _find_entry(

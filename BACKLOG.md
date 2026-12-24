@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `COH-1` | `P2` | `Cohesion` | Simplicity / Cohesion | Deduplicate Number Formatters & Tighten Chart/Renderer Type Contracts |
 | `SIMP-1` | `P2` | `Simplicity` | Simplicity | Split Monolithic `sepe.py` & `renderer.py` Modules and Remove Dead Code |
 | `DES-1` | `P2` | `Design` | Accessibility / Design | Persist HTML Report Preferences, Auto-Theme & Keyboard-Accessible Chart Tooltips |
 | `DOC-1` | `P2` | `Documentation` | Didactical Documentation | Sync Bilingual Guides & `SOURCES.md` with Current CLI/SEPE Behavior + Troubleshooting |
@@ -64,13 +63,7 @@ _No pending tasks._
 
 ## 🔗 Cohesion
 
-### `COH-1` (`P2`) — Deduplicate Number Formatters & Tighten Chart/Renderer Type Contracts
-- **Goal:** Unify duplicated numeric/delta formatting helpers across Rich CLI and HTML report views and eliminate weak `object` + `assert callable(...)` typing workarounds.
-- **Target Components:** `src/presentation/views/common.py`, `src/presentation/views/report_view.py`, `src/presentation/story/renderer.py`, `src/presentation/story/charts.py`, `tests/test_report.py`, and `tests/test_html_report.py`.
-- **Acceptance Criteria:**
-  1. Extract shared `format_number` / `format_signed` helpers into `src/presentation/views/common.py` and replace duplicate `_fmt_num`/`_fmt`/`_fmt_signed` definitions in `report_view.py` and `renderer.py`.
-  2. Replace `y_for_val: object` and `assert callable(y_for_val)` in `src/presentation/story/charts.py` with strict `Callable[[float], float]` typing (zero bare `Any`, Ruff clean).
-  3. All existing CLI and HTML report tests pass unchanged with identical output formatting.
+_No pending tasks._
 
 ---
 

@@ -12,20 +12,15 @@ from src.domain.models import TimeSeriesPoint
 from src.domain.sources import PeriodStatus
 from src.i18n import t
 from src.presentation.console import get_console, is_plain_mode
-from src.presentation.views.common import format_period_status_marker
-
-
-def _fmt_num(val: float | None, decimals: int = 1, suffix: str = "") -> str:
-    if val is None:
-        return "—"
-    return f"{val:,.{decimals}f}{suffix}"
-
-
-def _fmt_signed(val: float | None, decimals: int = 2, suffix: str = "") -> str:
-    if val is None:
-        return "—"
-    sign = "+" if val > 0 else ""
-    return f"{sign}{val:.{decimals}f}{suffix}"
+from src.presentation.views.common import (
+    format_number as _fmt_num,
+)
+from src.presentation.views.common import (
+    format_period_status_marker,
+)
+from src.presentation.views.common import (
+    format_signed as _fmt_signed,
+)
 
 
 def _mark_status(text: str, status: PeriodStatus | None, lang: str) -> str:

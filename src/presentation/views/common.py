@@ -14,6 +14,21 @@ from src.i18n import t
 from src.presentation.console import get_console, is_plain_mode
 
 
+def format_number(val: float | None, decimals: int = 1, suffix: str = "") -> str:
+    """Format a numeric figure with thousands separators, or em-dash when missing."""
+    if val is None:
+        return "—"
+    return f"{val:,.{decimals}f}{suffix}"
+
+
+def format_signed(val: float | None, decimals: int = 2, suffix: str = "") -> str:
+    """Format a signed delta with explicit leading '+' for positive values."""
+    if val is None:
+        return "—"
+    sign = "+" if val > 0 else ""
+    return f"{sign}{val:.{decimals}f}{suffix}"
+
+
 def format_source_badge(entry: SourceMetadata) -> str:
     """Format a compact canonical dataset badge (e.g. 'EUROSTAT:isoc_sks_itspt')."""
     transport = " (MCP)" if entry.transport == "ine-mcp" else ""
