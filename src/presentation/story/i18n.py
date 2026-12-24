@@ -107,6 +107,20 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
             "col_cno27": "CNO-11 27 (Prof.)",
             "col_cno38": "CNO-11 38 (Tech.)",
             "col_total_tic": "Total ICT (27+38)",
+            "cno27_code": "CNO-11 27 · ISCO-08 25",
+            "cno27_title": "ICT Professionals",
+            "cno27_desc": (
+                "Higher-level ICT roles across all sectors: software & systems analysts, "
+                "software/web/multimedia developers (271), and database, network & systems "
+                "specialists (272)."
+            ),
+            "cno38_code": "CNO-11 38 · ISCO-08 35",
+            "cno38_title": "ICT Technicians",
+            "cno38_desc": (
+                "Technical & support ICT roles across all sectors: IT operations & user support "
+                "technicians (381), computer programming technicians (382), and "
+                "audiovisual/broadcasting/telecom technicians (383)."
+            ),
             "col_period": "Period",
             "col_es_val": "Spain (ES)",
             "col_eu_val": "EU-27",
@@ -220,6 +234,20 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
             "col_cno27": "CNO-11 27 (Prof.)",
             "col_cno38": "CNO-11 38 (Téc.)",
             "col_total_tic": "Total TIC (27+38)",
+            "cno27_code": "CNO-11 27 · ISCO-08 25",
+            "cno27_title": "Profesionales de las tecnologías de la información",
+            "cno27_desc": (
+                "Perfiles TI de nivel superior en cualquier sector: analistas y diseñadores de "
+                "software y multimedia (271) y especialistas en bases de datos y redes "
+                "informáticas (272)."
+            ),
+            "cno38_code": "CNO-11 38 · ISCO-08 35",
+            "cno38_title": "Técnicos de las tecnologías de la información y las comunicaciones (TIC)",
+            "cno38_desc": (
+                "Perfiles técnicos y de soporte TIC en cualquier sector: técnicos en operaciones "
+                "TI y asistencia al usuario (381), técnicos en programación informática (382) y "
+                "técnicos audiovisuales y de telecomunicaciones (383)."
+            ),
             "col_period": "Periodo",
             "col_es_val": "España (ES)",
             "col_eu_val": "UE-27",

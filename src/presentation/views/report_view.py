@@ -247,4 +247,12 @@ def render_console_report(curated: CuratedDataset, *, lang: str = "en") -> None:
             box_style=box_style,
         )
 
+    if (
+        (ine_ict and ine_ict.points)
+        or (curated.sepe_cno_unemployment and curated.sepe_cno_unemployment.points)
+        or (curated.sepe_cno_contracts and curated.sepe_cno_contracts.points)
+    ):
+        con.print(f"[muted]{t('report.cno27_legend', lang)}[/muted]")
+        con.print(f"[muted]{t('report.cno38_legend', lang)}[/muted]")
+
     con.print(f"[muted]* {t('report.footnote_partial', lang)}[/muted]")

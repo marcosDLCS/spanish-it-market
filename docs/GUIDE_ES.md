@@ -112,7 +112,10 @@ Si no hay URL ni archivo local, `sim fetch` marca SEPE como `SKIP` (`OMIT`) sin 
 ## 6. Interpretación Rigurosa de los Indicadores
 
 ### Especialistas TIC vs. Sector TI
-- **`ict_specialists_isco` (ISCO-08 / CNO-11):** Cuenta personas que trabajan en *ocupaciones TIC en cualquier sector* (por ejemplo, una ingeniera de software en un banco, comercio u hospital). En SEPE se filtran los prefijos CNO-11 `271`, `272`, `381`, `382`.
+- **`ict_specialists_isco` (ISCO-08 / CNO-11):** Cuenta personas que trabajan en *ocupaciones TIC en cualquier sector* (por ejemplo, una ingeniera de software en un banco, comercio u hospital).
+  - **CNO-11 `27` (Profesionales de las tecnologías de la información, ISCO-08 `25`):** Perfiles TI de nivel superior — analistas y diseñadores de software y multimedia (`271`) y especialistas en bases de datos, sistemas y redes informáticas (`272`).
+  - **CNO-11 `38` (Técnicos de las tecnologías de la información y las comunicaciones (TIC), ISCO-08 `35`):** Perfiles técnicos y de soporte — técnicos en operaciones TI y asistencia al usuario (`381`), técnicos en programación informática (`382`) y técnicos audiovisuales, de radiodifusión y telecomunicaciones (`383`).
+  - Los CSV heredados permiten filtrar los prefijos `271`, `272`, `381` y `382`; la tabla oficial INE EPA `65134` y las hojas ocupacionales `.xls` del SEPE (`1.3` y `2.3A`) publican los subgrupos completos de 2 dígitos `27` y `38`.
 - **`it_sector_nace_j62` (NACE Rev.2 / CNAE-09 Sección J y `62–63`):** Cuenta *todo el empleo dentro de empresas de Información y Comunicaciones* (incluyendo RR. HH., finanzas o ventas de esas empresas). En SEPE se filtran las divisiones CNAE-09 `62` y `63`.
 
 ### Periodos Provisionales, Incompletos y Ausentes

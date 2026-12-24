@@ -3,7 +3,7 @@
 > Python CLI tool and reporting engine analyzing the **last 5 years of IT labour-market evolution in Spain vs. Europe**, backed exclusively by official public datasets from **INE**, **SEPE (Datos del Paro)**, and **Eurostat**.
 
 [![Python](https://img.shields.io/badge/Python-3.14+-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
-[![Version](https://img.shields.io/badge/version-2026.12.013-blue.svg)](pyproject.toml)
+[![Version](https://img.shields.io/badge/version-2026.12.014-blue.svg)](pyproject.toml)
 [![CLI Framework](https://img.shields.io/badge/CLI-Typer-009688?style=flat)](https://typer.tiangolo.com/)
 [![Terminal UI](https://img.shields.io/badge/UI-Rich-E9573F?style=flat)](https://rich.readthedocs.io/)
 [![Code Style: Ruff](https://img.shields.io/badge/Code%20Style-Ruff-000000?style=flat&logo=ruff&logoColor=white)](https://astral.sh/ruff)
@@ -20,7 +20,7 @@
 ## 🎯 Core Principles
 
 1. **Zero Fabrication or Extrapolation:** Every number, chart point, table cell, and conclusion traces back to an unaltered official snapshot in `.input/` recorded with its SHA-256 checksum, UTC retrieval timestamp, and official URL in `.input/manifest.json`.
-2. **Strict Taxonomy Separation:** Keeps **ICT Specialists across all industries** (`ict_specialists_isco`: Eurostat ISCO-08 / SEPE CNO-11) strictly separate from **IT Sector employment & unemployment** (`it_sector_nace_j62`: NACE Rev.2 / CNAE-09 Section J & divisions `62–63`).
+2. **Strict Taxonomy Separation:** Keeps **ICT Specialists across all industries** (`ict_specialists_isco`: Eurostat ISCO-08 / Spanish CNO-11 **`27`** ICT Professionals & **`38`** ICT Technicians) strictly separate from **IT Sector employment & unemployment** (`it_sector_nace_j62`: NACE Rev.2 / CNAE-09 Section J & divisions `62–63`).
 3. **European Benchmark Set:** Compares Spain (`ES`) against the EU-27 aggregate (`EU27_2020`), curated peers (`DE`, `FR`, `IT`, `NL`, `PL`, `IE`, `SE`, `PT`), and all 27 EU member states strictly to compute Spain's exact EU-27 ranking.
 4. **Accessible, Zero-Bloat Outputs:** 80-column `NO_COLOR`/plain-safe Rich console views and a 100% self-contained bilingual (EN/ES) single-page HTML report with native inline SVG charts, Light / Dark / High-Contrast themes, font scaling, and zero external CDN dependencies.
 

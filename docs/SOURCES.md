@@ -15,6 +15,17 @@ Every figure, chart point, table cell, and textual conclusion produced by **Span
 
 These series are never merged or summed in `.curated/`, CLI tables, or HTML charts.
 
+### 1.1 What Are CNO-11 `27` and CNO-11 `38`?
+
+**CNO-11** (*Clasificación Nacional de Ocupaciones 2011*) is Spain's official occupational classification used by both **INE** and **SEPE**, aligned with the EU's **ISCO-08**. It classifies **what job a person performs**, regardless of their employer's industry (banks, healthcare, retail, industry, public sector, or tech companies):
+
+| Code | Official INE / SEPE Name | ISCO-08 Equivalent | 3-Digit Subgroups | Typical Roles |
+| :--- | :--- | :--- | :--- | :--- |
+| **`27`** | *Profesionales de las tecnologías de la información* (ICT Professionals) | `25` | `271` (Software & multimedia developers/analysts), `272` (Database, network & systems specialists) | Software engineers, systems analysts, web/app developers, DBAs, cloud/network architects |
+| **`38`** | *Técnicos de las tecnologías de la información y las comunicaciones (TIC)* (ICT Technicians) | `35` | `381` (IT operations & user support technicians), `382` (Computer programming technicians), `383` (Audiovisual, broadcasting & telecom technicians) | Sysadmins, helpdesk/user support technicians, junior/support programmers, telecom & AV technicians |
+
+> **Methodological note:** INE EPA table `65134` and SEPE `.xls` sheets `1.3` / `2.3A` publish these exact two 2-digit subgroups (`27` and `38`). Because `38` includes `383` (audiovisual, broadcasting, and telecommunications technicians), `CNO-11 27 + 38` is slightly broader than pure software/IT roles alone—just as Eurostat's `isoc_sks_itspt` (ISCO-08 `25` + `35` + selected ICT managers/electrotechnology roles) covers the full EU ICT-specialist definition.
+
 ---
 
 ## 2. Official Source Catalog

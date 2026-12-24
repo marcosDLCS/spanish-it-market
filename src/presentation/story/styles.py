@@ -326,6 +326,37 @@ section.chapter {
 }
 
 .chart-note { font-size: 0.82rem; color: var(--text-muted); margin: 0.35rem 0 0.65rem; }
+.cno-glossary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.75rem;
+  margin: 0.85rem 0;
+}
+.cno-card {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-left: 3.5px solid var(--accent-es);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+}
+.cno-card.cno-38 { border-left-color: var(--accent-eu); }
+.cno-code {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: var(--accent-es);
+  background: var(--accent-es-soft);
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  margin-bottom: 0.3rem;
+}
+.cno-card.cno-38 .cno-code {
+  color: var(--accent-eu);
+  background: var(--accent-eu-soft);
+}
+.cno-title { font-size: 0.88rem; font-weight: 700; color: var(--text-main); margin: 0 0 0.2rem; }
+.cno-desc { font-size: 0.8rem; color: var(--text-muted); margin: 0; line-height: 1.45; }
 .source-line {
   font-size: 0.79rem;
   color: var(--text-dim);

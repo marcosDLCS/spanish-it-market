@@ -268,12 +268,18 @@ def test_report_renders_ict_cno_65134_and_sepe_5y_charts_and_tables(
     assert "780.4k" in res.output
     assert "46,453*" in res.output
     assert "235,975" in res.output
+    assert "CNO 27 (Prof. TI)" in res.output
+    assert "CNO 38 (Téc. TIC)" in res.output
 
     html = (tmp_path / ".output" / "sim_it_market_report.html").read_text(encoding="utf-8")
     assert "65134" in html
     assert "780.4k" in html
     assert "46,453*" in html
     assert "235,975" in html
+    assert "CNO-11 27 · ISCO-08 25" in html
+    assert "CNO-11 38 · ISCO-08 35" in html
+    assert "Profesionales de las tecnologías de la información" in html
+    assert "Técnicos de las tecnologías de la información y las comunicaciones (TIC)" in html
     # Incomplete bars use diagonal hatch patterns with clean solid strokes (never dashed boxes).
     assert '<pattern id="pat-inc-annual-' in html
     assert not re.search(r"<rect\b[^>]*stroke-dasharray=", html)

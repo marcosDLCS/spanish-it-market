@@ -112,7 +112,10 @@ When neither a URL nor a local file is provided, `sim fetch` cleanly marks SEPE 
 ## 6. Interpreting Metrics Faithfully
 
 ### ICT Specialists vs. IT Sector
-- **`ict_specialists_isco` (ISCO-08 / CNO-11):** Counts people *working in IT jobs across every industry* — a software engineer at a bank, retailer, or hospital is included. SEPE filters use CNO-11 prefixes `271`, `272`, `381`, `382`.
+- **`ict_specialists_isco` (ISCO-08 / CNO-11):** Counts people *working in IT jobs across every industry* — a software engineer at a bank, retailer, or hospital is included.
+  - **CNO-11 `27` (ICT Professionals, ISCO-08 `25`):** Higher-level roles — systems analysts, software/web/multimedia developers (`271`), and database, network, and systems specialists (`272`).
+  - **CNO-11 `38` (ICT Technicians, ISCO-08 `35`):** Technical and support roles — IT operations and user support technicians (`381`), computer programming technicians (`382`), and audiovisual, broadcasting, and telecommunications technicians (`383`).
+  - Legacy CSV inputs may filter the narrower CNO-11 prefixes `271`, `272`, `381`, `382`; official INE EPA table `65134` and SEPE `.xls` occupation sheets (`1.3` and `2.3A`) publish the complete 2-digit subgroups `27` and `38`.
 - **`it_sector_nace_j62` (NACE Rev.2 / CNAE-09 Section J & `62–63`):** Counts *all employees inside IT and communications companies* — including HR, finance, and sales staff at those firms. SEPE filters use CNAE-09 divisions `62` and `63`.
 
 ### Provisional, Incomplete & Missing Periods

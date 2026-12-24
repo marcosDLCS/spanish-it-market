@@ -89,6 +89,24 @@ def _resolve_sepe_monthly_heading(
     return None, f"SEPE — {humanized}"
 
 
+def _render_cno_glossary_html(ui: dict[str, str]) -> str:
+    """Render an accessible two-card explanation of CNO-11 27 and 38."""
+    return (
+        '<div class="cno-glossary">'
+        '<div class="cno-card">'
+        f'<span class="cno-code" data-i18n="cno27_code">{escape(ui["cno27_code"])}</span>'
+        f'<p class="cno-title" data-i18n="cno27_title">{escape(ui["cno27_title"])}</p>'
+        f'<p class="cno-desc" data-i18n="cno27_desc">{escape(ui["cno27_desc"])}</p>'
+        "</div>"
+        '<div class="cno-card cno-38">'
+        f'<span class="cno-code" data-i18n="cno38_code">{escape(ui["cno38_code"])}</span>'
+        f'<p class="cno-title" data-i18n="cno38_title">{escape(ui["cno38_title"])}</p>'
+        f'<p class="cno-desc" data-i18n="cno38_desc">{escape(ui["cno38_desc"])}</p>'
+        "</div>"
+        "</div>"
+    )
+
+
 def _render_bar_legend_html(ui: dict[str, str], accent_var: str) -> str:
     return (
         '<div class="legend">'
@@ -445,13 +463,20 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         )
     sepe_summaries = (*curated.sepe_cno_summaries, *curated.sepe_cnae_summaries)
     sepe_monthly_html = "".join(_render_sepe_monthly_block(s, ui=ui) for s in sepe_summaries)
+    ch3_glossary_html = _render_cno_glossary_html(ui) if has_ine_ict else ""
+    ch4_glossary_html = (
+        _render_cno_glossary_html(ui)
+        if (not has_ine_ict and (curated.sepe_cno_unemployment or curated.sepe_cno_contracts))
+        else ""
+    )
+
     if sepe_annual_parts or sepe_monthly_html:
         note_html = (
             f'<p class="chart-note" data-i18n="ch4_ict_note">{escape(ui["ch4_ict_note"])}</p>'
             if sepe_annual_parts
             else ""
         )
-        sepe_blocks = note_html + "".join(sepe_annual_parts) + sepe_monthly_html
+        sepe_blocks = ch4_glossary_html + note_html + "".join(sepe_annual_parts) + sepe_monthly_html
         sepe_sources = (
             format_provenance_html(sepe_entries[-1], lang=active_lang)
             + (
@@ -597,6 +622,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
       </div>
       <div class="chart-wrap">{ch3_svg}</div>
       <p class="chart-note" data-i18n="{ch3_note_key}">{escape(ui[ch3_note_key])}</p>
+      {ch3_glossary_html}
       {ch3_details_html}
       {format_provenance_html(ine_meta, lang=active_lang)}
       {"" if has_ine_ict else format_provenance_html(euro_sec_meta, lang=active_lang)}
