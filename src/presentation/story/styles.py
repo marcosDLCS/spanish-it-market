@@ -580,6 +580,29 @@ table.data-table tr.row-eu { background: var(--accent-eu-soft); font-weight: 700
 .status-partial { color: var(--accent-warn); }
 .status-missing { color: var(--text-dim); }
 
+.chart-point { cursor: pointer; }
+.chart-point:focus-visible {
+  outline: 2.5px solid var(--accent-eu);
+  outline-offset: 2px;
+}
+.chart-tooltip {
+  position: fixed;
+  z-index: 1200;
+  pointer-events: none;
+  padding: 0.36rem 0.62rem;
+  border-radius: 4px;
+  background: var(--bg-surface);
+  color: var(--text-main);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.3;
+  max-width: 280px;
+}
+.chart-tooltip[hidden] { display: none; }
+
 footer {
   max-width: 1040px;
   margin: 0 auto 2.5rem;
@@ -602,7 +625,7 @@ footer p { margin: 0; }
   * { transition: none !important; animation: none !important; }
 }
 @media print {
-  .toolbar, .skip-link, .chapter-nav { display: none !important; }
+  .toolbar, .skip-link, .chapter-nav, .chart-tooltip { display: none !important; }
   body { background: #fff; color: #000; }
   section.chapter, .chart-card, .cno-glossary { break-inside: avoid; }
 }

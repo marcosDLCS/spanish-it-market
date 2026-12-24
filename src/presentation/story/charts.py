@@ -107,10 +107,12 @@ def _line_series_svg(
         stroke_w = "2.2" if is_partial else "1.8"
         radius = "4.6" if is_partial else "3.8"
         flag_note = f" ({pt.status.value})" if is_partial else ""
+        tip = escape(f"{pt.period}: {pt.value:.2f}{flag_note}")
         markers.append(
-            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{radius}" fill="{fill}" stroke="{stroke}" '
-            f'stroke-width="{stroke_w}"><title>{escape(pt.period)}: {pt.value:.2f}'
-            f"{escape(flag_note)}</title></circle>"
+            f'<circle class="chart-point" tabindex="0" role="img" '
+            f'aria-label="{tip}" data-tooltip="{tip}" '
+            f'cx="{x:.1f}" cy="{y:.1f}" r="{radius}" fill="{fill}" stroke="{stroke}" '
+            f'stroke-width="{stroke_w}"><title>{tip}</title></circle>'
         )
     if current:
         segments.append(current)
@@ -292,14 +294,17 @@ def render_peer_comparison_bar_svg(
         is_key = row.geo in ("ES", "EU27_2020")
         rank_suffix = f" · #{row.rank}" if row.rank is not None else ""
         flag = "*" if row.status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE) else ""
+        tip = escape(f"{row.geo}: {val:.1f}{unit_suffix}{flag}{rank_suffix}")
         parts.append(
             f'<text x="{pad_l - 10}" y="{y + 16}" text-anchor="end" font-size="11" '
             f'font-weight="{"700" if is_key else "500"}" '
             f'fill="var(--text-main)">{escape(row.geo)}</text>'
             f'<rect x="{pad_l}" y="{y + 4}" width="{bar_max_w:.1f}" height="16" rx="2" '
             'fill="var(--bg-subtle)"/>'
-            f'<rect x="{pad_l}" y="{y + 4}" width="{bar_w:.1f}" height="16" rx="2" '
-            f'fill="{color}"/>'
+            f'<rect class="chart-point" tabindex="0" role="img" '
+            f'aria-label="{tip}" data-tooltip="{tip}" '
+            f'x="{pad_l}" y="{y + 4}" width="{bar_w:.1f}" height="16" rx="2" '
+            f'fill="{color}"><title>{tip}</title></rect>'
             f'<text x="{pad_l + bar_w + 8:.1f}" y="{y + 16}" font-size="11" '
             f'font-weight="{"700" if is_key else "500"}" fill="var(--text-main)">'
             f"{val:.1f}{escape(unit_suffix)}{flag}{escape(rank_suffix)}</text>"
@@ -446,10 +451,12 @@ def render_sepe_monthly_svg(
         fill = f"url(#{pat_id})" if is_inc else accent_var
         stroke = ' stroke="var(--accent-warn)" stroke-width="1.5"' if is_inc else ""
         suffix = "*" if is_inc else ""
+        tip = escape(f"{pt.period}: {val:,.0f}{' (incomplete)' if is_inc else ''}")
         parts.append(
-            f'<rect x="{x:.1f}" y="{y:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" rx="2" '
-            f'fill="{fill}"{stroke}><title>{escape(pt.period)}: {val:,.0f}'
-            f"{' (incomplete)' if is_inc else ''}</title></rect>"
+            f'<rect class="chart-point" tabindex="0" role="img" '
+            f'aria-label="{tip}" data-tooltip="{tip}" '
+            f'x="{x:.1f}" y="{y:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" rx="2" '
+            f'fill="{fill}"{stroke}><title>{tip}</title></rect>'
         )
         if show_val_labels:
             parts.append(
@@ -513,10 +520,12 @@ def render_sepe_annual_bar_svg(
         fill = f"url(#{pat_id})" if is_inc else accent_var
         stroke = ' stroke="var(--accent-warn)" stroke-width="1.5"' if is_inc else ""
         suffix = "*" if is_inc else ""
+        tip = escape(f"{pt.period}: {val:,.0f}{' (incomplete)' if is_inc else ''}")
         parts.append(
-            f'<rect x="{x:.1f}" y="{y:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" rx="2" '
-            f'fill="{fill}"{stroke}><title>{escape(pt.period)}: {val:,.0f}'
-            f"{' (incomplete)' if is_inc else ''}</title></rect>"
+            f'<rect class="chart-point" tabindex="0" role="img" '
+            f'aria-label="{tip}" data-tooltip="{tip}" '
+            f'x="{x:.1f}" y="{y:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" rx="2" '
+            f'fill="{fill}"{stroke}><title>{tip}</title></rect>'
             f'<text x="{x + bar_w / 2:.1f}" y="{max(14.0, y - 7):.1f}" text-anchor="middle" '
             f'font-size="11.5" font-weight="700" fill="var(--text-main)">'
             f"{val:,.0f}{suffix}</text>"

@@ -231,3 +231,25 @@ def test_html_report_escapes_adversarial_xss_payloads(tmp_path: Path) -> None:
     assert "<script>alert(1)</script>" not in html
     assert '<svg onload="alert(2)">' not in html
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+
+
+def test_html_report_persists_preferences_auto_theme_and_keyboard_tooltips(
+    tmp_path: Path,
+) -> None:
+    from src.curation.curator import CuratedDataset
+
+    curated = _build_curated(tmp_path)
+    assert isinstance(curated, CuratedDataset)
+    html = generate_html_report(curated, lang="en")
+
+    assert "prefers-color-scheme: dark" in html
+    assert "window.localStorage" in html
+    assert "sim_lang" in html
+    assert "sim_theme" in html
+    assert "sim_font_scale" in html
+    assert "catch (_)" in html
+    assert 'id="chart-tooltip" class="chart-tooltip" role="tooltip" hidden' in html
+    assert 'class="chart-point" tabindex="0" role="img"' in html
+    assert "data-tooltip=" in html
+    assert ".chart-point:focus-visible" in html
+    assert "evt.key === 'Escape'" in html

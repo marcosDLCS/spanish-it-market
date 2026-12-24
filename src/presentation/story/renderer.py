@@ -497,6 +497,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
     <p data-i18n="footer_text">{escape(ui["footer_text"])}</p>
     <p class="mono">SHA-256 · {len(curated.manifest.entries)} snapshot(s) · {escape(edition_date)}</p>
   </footer>
+  <div id="chart-tooltip" class="chart-tooltip" role="tooltip" hidden></div>
   <script>{script_js}</script>
 </body>
 </html>

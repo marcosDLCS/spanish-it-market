@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `DES-1` | `P2` | `Design` | Accessibility / Design | Persist HTML Report Preferences, Auto-Theme & Keyboard-Accessible Chart Tooltips |
 | `DOC-1` | `P2` | `Documentation` | Didactical Documentation | Sync Bilingual Guides & `SOURCES.md` with Current CLI/SEPE Behavior + Troubleshooting |
 | `FEAT-1` | `P2` | `Features` | New Disruptive Features | ICT Specialists Gender Gap Analysis (`ict_specialists_isco`: INE `65134` & Eurostat `isoc_sks_itsps`) |
 | `FEAT-2` | `P3` | `Features` | New Disruptive Features | Spain vs. EU IT Sector Salaries & Labour Costs (`it_sector_nace_j62`: INE ETCL/EES & Eurostat `lc_lci_lev`) |
@@ -91,10 +90,4 @@ _No pending tasks._
 
 ## 🎨 Design
 
-### `DES-1` (`P2`) — Persist HTML Report Preferences, Auto-Theme & Keyboard-Accessible Chart Tooltips
-- **Goal:** Elevate the single-page editorial HTML report's usability and WCAG 2.1 AA accessibility without adding external dependencies.
-- **Target Components:** `src/presentation/story/scripts.py`, `src/presentation/story/styles.py`, `src/presentation/story/charts.py`, `src/presentation/story/i18n.py`, and `tests/test_html_report.py`.
-- **Acceptance Criteria:**
-  1. Inline JS detects `prefers-color-scheme: dark` on first open (when no saved preference exists) and safely persists chosen language (`en`/`es`), theme (`light`/`dark`/`high-contrast`), and font scale in `localStorage` (gracefully catching `SecurityError` in sandboxed `file://` contexts).
-  2. Inline SVG data points and bars become keyboard-focusable (`tabindex="0"`, `role="img"` / `aria-label`) with a clean, non-overlapping CSS/vanilla-JS focus/hover readout tooltip and screen-reader announcements.
-  3. Zero external CDN assets; automated HTML tests verify accessibility attributes, `localStorage` guards, and full EN/ES key symmetry.
+_No pending tasks._
