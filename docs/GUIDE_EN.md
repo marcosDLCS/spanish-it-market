@@ -12,7 +12,7 @@ Practical, plain-language guide to installing **Spanish IT Market (`sim`)**, col
 
 - **INE** (*Instituto Nacional de Estadística*) — Quarterly Labour Force Survey (EPA), table `65134` (CNO-11 ICT occupations `27` & `38` across all sectors).
 - **SEPE** (*Servicio Público de Empleo Estatal*) — 5-year *Datos del Paro* `.xls` workbooks (registered unemployment Sheet `1.3` & cumulative contracts Sheet `2.3A`, CNO-11 `27` & `38` across all sectors).
-- **Eurostat** — Annual EU-wide ICT specialists (`isoc_sks_itspt`) and NACE Rev.2 Section J employment (`lfsa_egan2`).
+- **Eurostat** — Annual EU-wide ICT specialists (`isoc_sks_itspt`), ICT specialists by sex (`isoc_sks_itsps`), and NACE Rev.2 Section J employment (`lfsa_egan2`).
 
 Every metric, chart point, table cell, and conclusion in CLI and HTML outputs adheres to three rules:
 1. **Zero fabrication or imputation:** Missing or secret values remain `null` / `—`.

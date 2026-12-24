@@ -57,6 +57,10 @@ class CuratedDataset:
     ine_ict_cno38_quarterly: QuarterlyEvolutionSummary | None = None
     sepe_cno_unemployment: SepeAnnualSnapshotSummary | None = None
     sepe_cno_contracts: SepeAnnualSnapshotSummary | None = None
+    ict_female_share_spain: AnnualSeriesSummary | None = None
+    ict_female_share_eu27: AnnualSeriesSummary | None = None
+    ict_female_share_ranking: Eu27RankingResult | None = None
+    ine_ict_female_share_quarterly: QuarterlyEvolutionSummary | None = None
 
     def to_dict(self) -> dict[str, object]:
         """Serialize curated summary metrics with full provenance metadata."""
@@ -70,6 +74,17 @@ class CuratedDataset:
                 ),
                 "volume_spain": self.ict_volume_spain.to_dict() if self.ict_volume_spain else None,
                 "volume_eu27": self.ict_volume_eu27.to_dict() if self.ict_volume_eu27 else None,
+                "female_share_spain": (
+                    self.ict_female_share_spain.to_dict() if self.ict_female_share_spain else None
+                ),
+                "female_share_eu27": (
+                    self.ict_female_share_eu27.to_dict() if self.ict_female_share_eu27 else None
+                ),
+                "female_share_ranking": (
+                    self.ict_female_share_ranking.to_dict()
+                    if self.ict_female_share_ranking
+                    else None
+                ),
                 "ine_epa_quarterly": (
                     self.ine_ict_quarterly.to_dict() if self.ine_ict_quarterly else None
                 ),
@@ -78,6 +93,11 @@ class CuratedDataset:
                 ),
                 "ine_epa_cno38_quarterly": (
                     self.ine_ict_cno38_quarterly.to_dict() if self.ine_ict_cno38_quarterly else None
+                ),
+                "ine_epa_female_share_quarterly": (
+                    self.ine_ict_female_share_quarterly.to_dict()
+                    if self.ine_ict_female_share_quarterly
+                    else None
                 ),
                 "sepe_cno_unemployment": (
                     self.sepe_cno_unemployment.to_dict() if self.sepe_cno_unemployment else None
@@ -285,7 +305,9 @@ class MarketCurator:
             (
                 ind
                 for ind in ict_tuple
-                if ind.source.source is DataSource.EUROSTAT and ind.unit == "PC_EMP"
+                if ind.source.source is DataSource.EUROSTAT
+                and ind.source.dataset_id == "isoc_sks_itspt"
+                and ind.unit == "PC_EMP"
             ),
             None,
         )
@@ -293,12 +315,28 @@ class MarketCurator:
             (
                 ind
                 for ind in ict_tuple
-                if ind.source.source is DataSource.EUROSTAT and ind.unit == "THS"
+                if ind.source.source is DataSource.EUROSTAT
+                and ind.source.dataset_id == "isoc_sks_itspt"
+                and ind.unit == "THS"
+            ),
+            None,
+        )
+        ict_female_ind = next(
+            (
+                ind
+                for ind in ict_tuple
+                if ind.source.source is DataSource.EUROSTAT
+                and ind.indicator_id == "eurostat_isoc_sks_itsps_f_pc"
             ),
             None,
         )
         sector_euro_ind = next(
-            (ind for ind in sector_tuple if ind.source.source is DataSource.EUROSTAT),
+            (
+                ind
+                for ind in sector_tuple
+                if ind.source.source is DataSource.EUROSTAT
+                and ind.source.dataset_id == "lfsa_egan2"
+            ),
             None,
         )
         sector_ine_ind = (
@@ -340,6 +378,8 @@ class MarketCurator:
                 if ind.source.source is DataSource.INE
                 and ind.unit == "THS_PER"
                 and "_cno27_" in ind.indicator_id
+                and "_male_" not in ind.indicator_id
+                and "_female_" not in ind.indicator_id
             ),
             None,
         )
@@ -350,6 +390,17 @@ class MarketCurator:
                 if ind.source.source is DataSource.INE
                 and ind.unit == "THS_PER"
                 and "_cno38_" in ind.indicator_id
+                and "_male_" not in ind.indicator_id
+                and "_female_" not in ind.indicator_id
+            ),
+            None,
+        )
+        ict_ine_female_share_ind = next(
+            (
+                ind
+                for ind in ict_tuple
+                if ind.source.source is DataSource.INE
+                and "_ict_female_share_pct" in ind.indicator_id
             ),
             None,
         )
@@ -432,6 +483,24 @@ class MarketCurator:
             ),
             sepe_cno_unemployment=sepe_cno_unemp,
             sepe_cno_contracts=sepe_cno_contracts,
+            ict_female_share_spain=(
+                compute_annual_series_summary(ict_female_ind.points, SPAIN_GEO_CODE)
+                if ict_female_ind
+                else None
+            ),
+            ict_female_share_eu27=(
+                compute_annual_series_summary(ict_female_ind.points, EU27_AGGREGATE_CODE)
+                if ict_female_ind
+                else None
+            ),
+            ict_female_share_ranking=(
+                compute_eu27_ranking(ict_female_ind.points) if ict_female_ind else None
+            ),
+            ine_ict_female_share_quarterly=(
+                compute_quarterly_evolution(ict_ine_female_share_ind.points)
+                if ict_ine_female_share_ind
+                else None
+            ),
         )
 
         curated_dir.mkdir(parents=True, exist_ok=True)

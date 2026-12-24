@@ -41,6 +41,7 @@ def test_offline_end_to_end_pipeline_under_three_seconds(
     res_doctor = runner.invoke(app, ["--plain", "doctor"])
     assert res_doctor.exit_code == 0, res_doctor.output
     assert "isoc_sks_itspt" in res_doctor.output
+    assert "isoc_sks_itsps" in res_doctor.output
     assert "lfsa_egan2" in res_doctor.output
     assert "65134" in res_doctor.output
 
@@ -56,6 +57,7 @@ def test_offline_end_to_end_pipeline_under_three_seconds(
     assert report_html.is_file()
     html_text = report_html.read_text(encoding="utf-8")
     assert "isoc_sks_itspt" in html_text
+    assert "isoc_sks_itsps" in html_text
     assert "65134" in html_text
     assert "sepe_paro_cno11_it" in html_text
     assert "sepe_paro_cnae09_it" in html_text

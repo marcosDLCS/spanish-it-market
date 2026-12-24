@@ -43,14 +43,14 @@ def official_mock_transport() -> httpx.MockTransport:
                 return httpx.Response(
                     200, content=(FIXTURES_DIR / "ine_epa_65134.json").read_bytes()
                 )
-            if path.endswith("/65134"):
-                return httpx.Response(
-                    200, content=(FIXTURES_DIR / "ine_epa_65134.json").read_bytes()
-                )
             return httpx.Response(200, content=(FIXTURES_DIR / "ine_epa_79281.json").read_bytes())
         if host == "ec.europa.eu" and "isoc_sks_itspt" in path:
             return httpx.Response(
                 200, content=(FIXTURES_DIR / "eurostat_isoc_sks_itspt.json").read_bytes()
+            )
+        if host == "ec.europa.eu" and "isoc_sks_itsps" in path:
+            return httpx.Response(
+                200, content=(FIXTURES_DIR / "eurostat_isoc_sks_itsps.json").read_bytes()
             )
         if host == "ec.europa.eu" and "lfsa_egan2" in path:
             return httpx.Response(

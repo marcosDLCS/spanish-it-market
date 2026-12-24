@@ -27,20 +27,11 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `FEAT-1` | `P2` | `Features` | New Disruptive Features | ICT Specialists Gender Gap Analysis (`ict_specialists_isco`: INE `65134` & Eurostat `isoc_sks_itsps`) |
 | `FEAT-2` | `P3` | `Features` | New Disruptive Features | Spain vs. EU IT Sector Salaries & Labour Costs (`it_sector_nace_j62`: INE ETCL/EES & Eurostat `lc_lci_lev`) |
 
 ---
 
 ## 🚀 Features
-
-### `FEAT-1` (`P2`) — ICT Specialists Gender Gap Analysis (`ict_specialists_isco`: INE `65134` & Eurostat `isoc_sks_itsps`)
-- **Goal:** Add an official 5-year gender-gap dimension for ICT Specialists across all sectors, comparing Spain against EU-27 and peer benchmarks without mixing taxonomies.
-- **Target Components:** `src/domain/sources.py`, `src/ingestion/ine_api.py`, `src/ingestion/eurostat.py`, `src/curation/curator.py`, `src/curation/metrics.py`, `src/presentation/views/report_view.py`, `src/presentation/story/`, `docs/SOURCES.md`, `docs/GUIDE_EN.md`, `docs/GUIDE_ES.md`, and `tests/`.
-- **Acceptance Criteria:**
-  1. Ingest official Eurostat `isoc_sks_itsps` (ICT specialists by sex, Spain + `EU27_2020` + curated peers + 27 EU states) and extract existing `Hombres`/`Mujeres` series from INE EPA table `65134` (CNO-11 `27` & `38`), strictly tagged `ict_specialists_isco` with SHA-256 manifest provenance.
-  2. Curate female share `%`, 5-year evolution, Spain vs. EU-27 gap, and EU-27 rank while preserving provisional/missing values without interpolation.
-  3. Render concise 80-column Rich CLI metrics and a dedicated bilingual HTML storytelling section + inline SVG chart, covered by offline schema-faithful fixtures, full EN/ES i18n parity, and updated docs.
 
 ### `FEAT-2` (`P3`) — Spain vs. EU IT Sector Salaries & Labour Costs (`it_sector_nace_j62`: INE ETCL/EES & Eurostat `lc_lci_lev`)
 - **Goal:** Introduce official IT-sector wage and hourly labour-cost comparisons between Spain and European peers under NACE Rev.2 / CNAE Section J, strictly separated from occupation-based ISCO counts.

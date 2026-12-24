@@ -170,4 +170,38 @@ def build_editorial_takeaways(curated: CuratedDataset) -> dict[str, dict[str, st
             en["ch4_takeaway"] = ", ".join(parts_en) + "."
             es["ch4_takeaway"] = ", ".join(parts_es) + "."
 
+    # Gender gap (ICT specialists, ict_specialists_isco)
+    gf_es = curated.ict_female_share_spain
+    gf_eu = curated.ict_female_share_eu27
+    gf_rank = curated.ict_female_share_ranking
+    if gf_es and gf_es.latest_value is not None and gf_es.end_year is not None:
+        gap_en = ""
+        gap_es = ""
+        if gf_eu and gf_eu.latest_value is not None:
+            diff = gf_es.latest_value - gf_eu.latest_value
+            rel_en = "above" if diff > 0 else ("below" if diff < 0 else "equal to")
+            rel_es = (
+                "por encima de" if diff > 0 else ("por debajo de" if diff < 0 else "en línea con")
+            )
+            gap_en = f", {abs(diff):.2f} pp {rel_en} the EU-27 average ({gf_eu.latest_value:.1f}%)"
+            gap_es = f", {abs(diff):.2f} pp {rel_es} la media UE-27 ({gf_eu.latest_value:.1f}%)"
+        rank_en = (
+            f" (#{gf_rank.spain_rank} of {gf_rank.total_countries})"
+            if gf_rank and gf_rank.spain_rank
+            else ""
+        )
+        rank_es = (
+            f" (#{gf_rank.spain_rank} de {gf_rank.total_countries})"
+            if gf_rank and gf_rank.spain_rank
+            else ""
+        )
+        en["gender_takeaway"] = (
+            f"Women represented {gf_es.latest_value:.1f}% of ICT specialists in Spain in "
+            f"{gf_es.end_year}{gap_en}{rank_en}."
+        )
+        es["gender_takeaway"] = (
+            f"Las mujeres representaron el {gf_es.latest_value:.1f}% de los especialistas TIC en "
+            f"España en {gf_es.end_year}{gap_es}{rank_es}."
+        )
+
     return {"en": en, "es": es}

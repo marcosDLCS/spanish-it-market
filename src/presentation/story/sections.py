@@ -4,11 +4,21 @@ from __future__ import annotations
 
 from html import escape
 
+from src.curation.curator import CuratedDataset
 from src.curation.metrics import MonthlyEvolutionSummary, SepeAnnualSnapshotSummary
-from src.domain.models import TimeSeriesPoint
+from src.domain.models import SourceMetadata, TimeSeriesPoint
 from src.domain.sources import PeriodStatus
-from src.presentation.story.charts import render_sepe_annual_bar_svg, render_sepe_monthly_svg
-from src.presentation.views.common import format_number, format_period_status_marker, format_signed
+from src.presentation.story.charts import (
+    render_sepe_annual_bar_svg,
+    render_sepe_monthly_svg,
+    render_spain_vs_eu27_line_svg,
+)
+from src.presentation.views.common import (
+    format_number,
+    format_period_status_marker,
+    format_provenance_html,
+    format_signed,
+)
 
 _SEPE_MONTHLY_TITLE_KEYS: dict[str, str] = {
     "sepe_cno11_paro_registrado": "sepe_title_cno_unemp",
@@ -203,4 +213,95 @@ def render_sepe_monthly_block(
         f'<div class="chart-wrap">{svg}</div>'
         f"{render_bar_legend_html(ui, accent_var)}"
         "</div>"
+    )
+
+
+def render_gender_section_html(
+    curated: CuratedDataset,
+    *,
+    ui: dict[str, str],
+    lang: str,
+    euro_sex_meta: SourceMetadata | None,
+    ine_meta: SourceMetadata | None,
+) -> str:
+    """Render the ICT Specialists gender-gap chapter strictly under ict_specialists_isco."""
+    gf_es = curated.ict_female_share_spain
+    gf_eu = curated.ict_female_share_eu27
+    ine_f = curated.ine_ict_female_share_quarterly
+    if not ((gf_es and gf_es.points) or (ine_f and ine_f.latest_value is not None)):
+        return ""
+
+    svg = (
+        render_spain_vs_eu27_line_svg(
+            gf_es.points,
+            gf_eu.points if gf_eu else (),
+            title=ui["gender_title"],
+            desc=ui["gender_note"],
+            unit_suffix="%",
+        )
+        if gf_es and gf_es.points
+        else ""
+    )
+    details_html = ""
+    if gf_es and gf_es.points:
+        es_by_p = {p.period: p for p in gf_es.points}
+        eu_by_p = {p.period: p for p in (gf_eu.points if gf_eu else ())}
+        rows = ""
+        for period in sorted(set(es_by_p) | set(eu_by_p)):
+            pe = es_by_p.get(period)
+            pu = eu_by_p.get(period)
+            me, _ = format_period_status_marker(pe.status if pe else None, lang=lang)
+            mu, _ = format_period_status_marker(pu.status if pu else None, lang=lang)
+            rows += (
+                f'<tr><td class="mono">{escape(period)}</td>'
+                f'<td class="num">{escape((format_number(pe.value, 1, "%") + me) if pe else "—")}</td>'
+                f'<td class="num">{escape((format_number(pu.value, 1, "%") + mu) if pu else "—")}</td>'
+                f"<td>{status_pill_html(pe.status if pe else (pu.status if pu else None), lang=lang)}</td></tr>"
+            )
+        details_html = (
+            f'<details class="data-details">'
+            f'<summary data-i18n="details_gender">{escape(ui["details_gender"])}</summary>'
+            f'<div class="table-wrap"><table class="data-table"><thead><tr>'
+            f'<th data-i18n="col_period">{escape(ui["col_period"])}</th>'
+            f'<th class="num" data-i18n="col_es_val">{escape(ui["col_es_val"])}</th>'
+            f'<th class="num" data-i18n="col_eu_val">{escape(ui["col_eu_val"])}</th>'
+            f'<th data-i18n="col_status">{escape(ui["col_status"])}</th>'
+            f"</tr></thead><tbody>{rows}</tbody></table></div></details>"
+        )
+
+    ine_note = ""
+    if ine_f and ine_f.latest_value is not None and ine_f.latest_period:
+        txt = ui["gender_ine_note"].format(
+            value=format_number(ine_f.latest_value, 1),
+            period=ine_f.latest_period,
+        )
+        ine_note = f'<p class="chart-note">{escape(txt)}</p>'
+
+    chart_block = f'<div class="chart-wrap">{svg}</div>' if svg else ""
+    legend_block = (
+        '<div class="legend">'
+        f'<span><i class="legend-swatch" style="background:var(--accent-es)"></i>'
+        f'<span data-i18n="legend_es">{escape(ui["legend_es"])}</span></span>'
+        f'<span><i class="legend-swatch" style="background:var(--accent-eu)"></i>'
+        f'<span data-i18n="legend_eu">{escape(ui["legend_eu"])}</span></span>'
+        f'<span><i class="legend-swatch legend-hollow"></i>'
+        f'<span data-i18n="legend_prov">{escape(ui["legend_prov"])}</span></span>'
+        "</div>"
+        if svg
+        else ""
+    )
+    prov_html = format_provenance_html(euro_sex_meta, lang=lang) + (
+        format_provenance_html(ine_meta, lang=lang) if ine_f and ine_meta else ""
+    )
+    return (
+        '<section class="chapter" aria-labelledby="gender-heading">'
+        '<div class="chapter-header"><div class="chapter-title-wrap">'
+        f'<div class="chapter-kicker" data-i18n="gender_kicker">{escape(ui["gender_kicker"])}</div>'
+        f'<h2 id="gender-heading" data-i18n="gender_title">{escape(ui["gender_title"])}</h2>'
+        '</div><span class="badge badge-isco" data-i18n="gender_badge">'
+        f"{escape(ui['gender_badge'])}</span></div>"
+        f'<p class="takeaway" data-i18n="gender_takeaway">{escape(ui["gender_takeaway"])}</p>'
+        f"{chart_block}{legend_block}"
+        f'<p class="chart-note" data-i18n="gender_note">{escape(ui["gender_note"])}</p>'
+        f"{ine_note}{details_html}{prov_html}</section>"
     )

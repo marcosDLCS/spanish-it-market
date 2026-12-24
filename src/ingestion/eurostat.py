@@ -29,6 +29,7 @@ EUROSTAT_PORTAL_TEMPLATE: Final[str] = (
     "https://ec.europa.eu/eurostat/databrowser/view/{dataset_code}/default/table"
 )
 EUROSTAT_ICT_DATASET: Final[str] = "isoc_sks_itspt"
+EUROSTAT_ICT_SEX_DATASET: Final[str] = "isoc_sks_itsps"
 EUROSTAT_SECTOR_DATASET: Final[str] = "lfsa_egan2"
 
 
@@ -164,9 +165,10 @@ def _build_indicators_from_rows(
     dataset_code: str,
     unit_labels: Mapping[str, str],
     window_years: int,
+    extra_group_dim: str | None = None,
 ) -> list[MarketIndicator]:
-    """Group decoded JSON-stat rows by unit, anchoring dynamically to the latest year."""
-    grouped: dict[str, list[tuple[int, str, float | None, PeriodStatus]]] = {}
+    """Group decoded JSON-stat rows by unit (and optional dimension), anchored to latest year."""
+    grouped: dict[tuple[str, str], list[tuple[int, str, float | None, PeriodStatus]]] = {}
     max_year = 0
 
     for row in rows:
@@ -178,10 +180,13 @@ def _build_indicators_from_rows(
         unit = str(row.get("unit", "")).strip()
         if not geo or not unit:
             continue
+        extra_val = str(row.get(extra_group_dim, "")).strip() if extra_group_dim else ""
+        if extra_group_dim and not extra_val:
+            continue
         value_raw = row.get("value")
         value = float(value_raw) if isinstance(value_raw, (int, float)) else None
         status = _status_from_flag(str(row.get("status", "")))
-        grouped.setdefault(unit, []).append((year, geo, value, status))
+        grouped.setdefault((unit, extra_val), []).append((year, geo, value, status))
         if year > max_year:
             max_year = year
 
@@ -190,9 +195,9 @@ def _build_indicators_from_rows(
     min_year = max_year - max(window_years, 1) + 1
 
     indicators: list[MarketIndicator] = []
-    for unit_code in sorted(grouped):
+    for unit_code, extra_val in sorted(grouped):
         entries = sorted(
-            (item for item in grouped[unit_code] if item[0] >= min_year),
+            (item for item in grouped[(unit_code, extra_val)] if item[0] >= min_year),
             key=lambda item: (item[0], item[1]),
         )
         points = tuple(
@@ -211,10 +216,18 @@ def _build_indicators_from_rows(
         )
         if not points:
             continue
-        label = unit_labels.get(unit_code, f"{dataset_code} ({unit_code})")
+        if extra_val:
+            label = unit_labels.get(
+                f"{extra_val}:{unit_code}",
+                unit_labels.get(unit_code, f"{dataset_code} ({extra_val} {unit_code})"),
+            )
+            ind_id = f"eurostat_{dataset_code}_{extra_val.lower()}_{unit_code.lower()}"
+        else:
+            label = unit_labels.get(unit_code, f"{dataset_code} ({unit_code})")
+            ind_id = f"eurostat_{dataset_code}_{unit_code.lower()}"
         indicators.append(
             MarketIndicator(
-                indicator_id=f"eurostat_{dataset_code}_{unit_code.lower()}",
+                indicator_id=ind_id,
                 label=label,
                 taxonomy=metadata.taxonomy,
                 frequency=PeriodFrequency.ANNUAL,
@@ -242,6 +255,7 @@ class EurostatClient:
         params: list[tuple[str, str | int]],
         unit_labels: Mapping[str, str],
         window_years: int,
+        extra_group_dim: str | None = None,
     ) -> tuple[SourceMetadata, list[MarketIndicator]]:
         api_url = f"{EUROSTAT_API_BASE}/{dataset_code}"
         official_url = EUROSTAT_PORTAL_TEMPLATE.format(dataset_code=dataset_code)
@@ -277,6 +291,7 @@ class EurostatClient:
             dataset_code=dataset_code,
             unit_labels=unit_labels,
             window_years=window_years,
+            extra_group_dim=extra_group_dim,
         )
         return metadata, indicators
 
@@ -302,6 +317,35 @@ class EurostatClient:
                 "PC_EMP": "Employed ICT specialists (% of total employment)",
             },
             window_years=window_years,
+        )
+
+    def fetch_ict_specialists_by_sex(
+        self,
+        input_dir: Path,
+        window_years: int = 5,
+    ) -> tuple[SourceMetadata, list[MarketIndicator]]:
+        """Fetch annual ICT specialists by sex (`isoc_sks_itsps`) for ES, EU-27, and EU-27 rank."""
+        params: list[tuple[str, str | int]] = [("format", "JSON"), ("lang", "EN")]
+        for geo in _benchmark_geos():
+            params.append(("geo", geo))
+        for sex in ("F", "M"):
+            params.append(("sex", sex))
+        for unit in ("PC", "THS"):
+            params.append(("unit", unit))
+        return self._fetch_dataset(
+            input_dir,
+            dataset_code=EUROSTAT_ICT_SEX_DATASET,
+            title="Eurostat — Employed ICT specialists by sex (ISCO-08)",
+            taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+            params=params,
+            unit_labels={
+                "F:PC": "Female share of ICT specialists (%)",
+                "M:PC": "Male share of ICT specialists (%)",
+                "F:THS": "Female employed ICT specialists (thousands)",
+                "M:THS": "Male employed ICT specialists (thousands)",
+            },
+            window_years=window_years,
+            extra_group_dim="sex",
         )
 
     def fetch_it_sector_employment(

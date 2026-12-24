@@ -212,6 +212,49 @@ def test_ine_65134_default_cno_occupations_and_combined_total(tmp_path: Path) ->
     ]
 
 
+def test_ine_65134_synthesizes_gender_share_strictly_on_shared_quarters(tmp_path: Path) -> None:
+    gender_series = [
+        {
+            "Nombre": "Ocupados. Total Nacional. Ambos sexos. Profesionales de las tecnologías de la información. Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 320.0}],
+        },
+        {
+            "Nombre": "Ocupados. Total Nacional. Ambos sexos. Técnicos de las tecnologías de la información y las comunicaciones (TIC). Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 460.0}],
+        },
+        {
+            "Nombre": "Ocupados. Total Nacional. Hombres. Profesionales de las tecnologías de la información. Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 240.0}],
+        },
+        {
+            "Nombre": "Ocupados. Total Nacional. Mujeres. Profesionales de las tecnologías de la información. Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 80.0}],
+        },
+        {
+            "Nombre": "Ocupados. Total Nacional. Hombres. Técnicos de las tecnologías de la información y las comunicaciones (TIC). Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 360.0}],
+        },
+        {
+            "Nombre": "Ocupados. Total Nacional. Mujeres. Técnicos de las tecnologías de la información y las comunicaciones (TIC). Valor absoluto.",
+            "Data": [{"Anyo": 2026, "FK_Periodo": 21, "Valor": 100.0, "FK_TipoDato": 2}],
+        },
+    ]
+    client = IneApiClient(
+        http_client=OfficialHttpClient(
+            transport=httpx.MockTransport(lambda req: httpx.Response(200, json=gender_series))
+        )
+    )
+    _, indicators = client.fetch_table(tmp_path, table_id="65134")
+    total_ind = next(i for i in indicators if i.indicator_id == "ine_65134_ict_total_ths")
+    assert total_ind.points[0].value == 780.0
+    assert total_ind.points[0].status is PeriodStatus.FINAL
+
+    share_ind = next(i for i in indicators if i.indicator_id == "ine_65134_ict_female_share_pct")
+    # (80 + 100) / (240 + 360 + 80 + 100) = 180 / 780 = 23.08%
+    assert share_ind.points[0].value == 23.08
+    assert share_ind.points[0].status is PeriodStatus.PROVISIONAL
+
+
 @pytest.mark.parametrize(
     "bad_cmd",
     [

@@ -187,6 +187,9 @@ class FetchService:
             if DataSource.EUROSTAT in selected:
                 for meta, indicators in (
                     self._eurostat.fetch_ict_specialists(input_dir, window_years=window_years),
+                    self._eurostat.fetch_ict_specialists_by_sex(
+                        input_dir, window_years=window_years
+                    ),
                     self._eurostat.fetch_it_sector_employment(input_dir, window_years=window_years),
                 ):
                     new_entries.append(meta)

@@ -116,6 +116,16 @@ def render_console_report(curated: CuratedDataset, *, lang: str = "en") -> None:
         f"{t('report.kpi_eu_rank', lang)}: [primary]{rank_txt}[/primary]",
         f"{t(ine_kpi_key, lang)}: [primary]{ine_txt}[/primary]{ine_period}",
     ]
+    if curated.ict_female_share_spain is not None:
+        fs = curated.ict_female_share_spain
+        fr = curated.ict_female_share_ranking
+        fs_txt = _mark_status(_fmt_num(fs.latest_value, 1, "%"), fs.latest_status, lang)
+        fgap = _fmt_signed(fr.spain_minus_eu27, 2, " pp") if fr else "—"
+        frank = f"#{fr.spain_rank}/{fr.total_countries}" if fr and fr.spain_rank else "—"
+        kpi_lines.append(
+            f"{t('report.kpi_women_ict', lang)}: [primary]{fs_txt}[/primary] "
+            f"({fgap} EU-27, {frank})"
+        )
     if curated.sepe_cno_unemployment is not None:
         kpi_lines.append(
             _format_sepe_kpi_line(

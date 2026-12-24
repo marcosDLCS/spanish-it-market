@@ -27,6 +27,19 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
             "kpi_ine_sector": "INE EPA Section J",
             "kpi_ine_ict": "INE EPA ICT Jobs (CNO 27+38)",
             "kpi_sepe_unemp": "SEPE ICT Unemp. (CNO 27+38)",
+            "kpi_women_ict": "Women in ICT (ES)",
+            "gender_kicker": "Section 04B · Gender Balance",
+            "gender_title": "Gender Gap in ICT Specialists — Spain vs. EU-27",
+            "gender_badge": "ICT Occupations · All Sectors (ISCO-08)",
+            "gender_takeaway": "Share of women among ICT specialists across all industries benchmarked against the EU-27 average.",
+            "gender_note": (
+                "Measures female representation inside ICT occupations (ISCO-08 / CNO-11 27+38) "
+                "across all industries. Hollow markers denote provisional periods excluded from "
+                "full-year YoY% deltas."
+            ),
+            "gender_ine_note": "Latest INE EPA 65134 quarterly female share (CNO-11 27+38): {value}% ({period}).",
+            "nav_gender": "04B · Gender Gap",
+            "details_gender": "View underlying Spain vs. EU-27 female ICT share table",
             "ch1_kicker": "Section 01 · Five-Year Trajectory",
             "ch1_title": "ICT Specialists Across All Industries — Spain vs. EU-27",
             "ch1_badge": "ICT Occupations · All Sectors (ISCO-08)",
@@ -164,6 +177,19 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
             "kpi_ine_sector": "INE EPA Sección J",
             "kpi_ine_ict": "Empleos TIC INE EPA (CNO 27+38)",
             "kpi_sepe_unemp": "Paro TIC SEPE (CNO 27+38)",
+            "kpi_women_ict": "Mujeres en TIC (ES)",
+            "gender_kicker": "Sección 04B · Brecha de género",
+            "gender_title": "Brecha de género en especialistas TIC — España vs. UE-27",
+            "gender_badge": "Ocupaciones TIC · Todos los sectores (ISCO-08)",
+            "gender_takeaway": "Peso de las mujeres entre los especialistas TIC en todos los sectores frente a la media UE-27.",
+            "gender_note": (
+                "Mide la representación femenina en ocupaciones TIC (ISCO-08 / CNO-11 27+38) "
+                "en todos los sectores. Los marcadores huecos indican periodos provisionales "
+                "excluidos de las variaciones interanuales completas."
+            ),
+            "gender_ine_note": "Última cuota femenina trimestral INE EPA 65134 (CNO-11 27+38): {value}% ({period}).",
+            "nav_gender": "04B · Brecha de género",
+            "details_gender": "Ver tabla España vs. UE-27 de cuota femenina TIC",
             "ch1_kicker": "Sección 01 · Evolución en cinco años",
             "ch1_title": "Especialistas TIC en todos los sectores — España vs. UE-27",
             "ch1_badge": "Ocupaciones TIC · Todos los sectores (ISCO-08)",

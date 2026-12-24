@@ -131,7 +131,7 @@ def parse_ine_epa_payload(
         )
 
     matched_series: list[
-        tuple[str, str, str, list[tuple[int, int, float | None, PeriodStatus]]]
+        tuple[str, str, str, str, list[tuple[int, int, float | None, PeriodStatus]]]
     ] = []
     max_year = 0
 
@@ -142,6 +142,7 @@ def parse_ine_epa_payload(
         name = str(series_obj.get("Nombre", "")).strip()
         if not name:
             continue
+        sex_match = _SPECIFIC_SEX_PATTERN.search(name)
         if is_occupation_scope:
             if _CNO27_PATTERN.search(name):
                 branch_tag = "cno27"
@@ -149,6 +150,10 @@ def parse_ine_epa_payload(
                 branch_tag = "cno38"
             else:
                 continue
+            if sex_match:
+                sex_tag = "male" if sex_match.group(1).lower() == "hombres" else "female"
+            else:
+                sex_tag = "total"
         else:
             if _EXCLUDE_BRANCH_PATTERN.search(name):
                 continue
@@ -158,8 +163,9 @@ def parse_ine_epa_payload(
                 branch_tag = "div62"
             else:
                 continue
-        if _SPECIFIC_SEX_PATTERN.search(name):
-            continue
+            if sex_match:
+                continue
+            sex_tag = "total"
 
         unit = "PC_EMP" if _PERCENT_PATTERN.search(name) else "THS_PER"
         data_rows = series_obj.get("Data")
@@ -184,14 +190,14 @@ def parse_ine_epa_payload(
                 max_year = year_raw
 
         if obs_list:
-            matched_series.append((branch_tag, name, unit, obs_list))
+            matched_series.append((branch_tag, sex_tag, name, unit, obs_list))
 
     if not matched_series or max_year == 0:
         return []
 
     min_year = max_year - max(window_years, 1) + 1
     indicators: list[MarketIndicator] = []
-    for idx, (branch_tag, name, unit, obs_list) in enumerate(matched_series, start=1):
+    for idx, (branch_tag, sex_tag, name, unit, obs_list) in enumerate(matched_series, start=1):
         filtered = sorted(
             (row for row in obs_list if row[0] >= min_year),
             key=lambda row: (row[0], row[1]),
@@ -213,9 +219,10 @@ def parse_ine_epa_payload(
         if not points:
             continue
         suffix = "pct" if unit == "PC_EMP" else "ths"
+        sex_part = f"_{sex_tag}" if sex_tag != "total" else ""
         indicators.append(
             MarketIndicator(
-                indicator_id=f"ine_{metadata.dataset_id}_{branch_tag}_{suffix}_{idx}",
+                indicator_id=f"ine_{metadata.dataset_id}_{branch_tag}{sex_part}_{suffix}_{idx}",
                 label=name,
                 taxonomy=metadata.taxonomy,
                 frequency=PeriodFrequency.QUARTERLY,
@@ -250,11 +257,25 @@ def _synthesize_ict_totals(
         ),
     ):
         ind_27 = next(
-            (i for i in indicators if "_cno27_" in i.indicator_id and i.unit == unit),
+            (
+                i
+                for i in indicators
+                if "_cno27_" in i.indicator_id
+                and "_male_" not in i.indicator_id
+                and "_female_" not in i.indicator_id
+                and i.unit == unit
+            ),
             None,
         )
         ind_38 = next(
-            (i for i in indicators if "_cno38_" in i.indicator_id and i.unit == unit),
+            (
+                i
+                for i in indicators
+                if "_cno38_" in i.indicator_id
+                and "_male_" not in i.indicator_id
+                and "_female_" not in i.indicator_id
+                and i.unit == unit
+            ),
             None,
         )
         if ind_27 is None or ind_38 is None:
@@ -268,10 +289,9 @@ def _synthesize_ict_totals(
                 continue
             p27 = map_27[(year, quarter)]
             p38 = map_38[(year, quarter)]
-            if p27.value is None or p38.value is None:
-                total_val: float | None = None
-            else:
-                total_val = round(p27.value + p38.value, 1)
+            total_val = (
+                None if p27.value is None or p38.value is None else round(p27.value + p38.value, 1)
+            )
             status = (
                 PeriodStatus.PROVISIONAL
                 if PeriodStatus.PROVISIONAL in (p27.status, p38.status)
@@ -299,6 +319,113 @@ def _synthesize_ict_totals(
                     frequency=PeriodFrequency.QUARTERLY,
                     unit=unit,
                     points=tuple(points),
+                    source=metadata,
+                )
+            )
+
+    # Synthesize gender-split totals (CNO-11 27+38) and female share % strictly on shared quarters.
+    sex_totals: dict[str, dict[tuple[int, int], TimeSeriesPoint]] = {}
+    for sex_tag, label_es in (("female", "Mujeres"), ("male", "Hombres")):
+        ind_27 = next(
+            (
+                i
+                for i in indicators
+                if f"_cno27_{sex_tag}_" in i.indicator_id and i.unit == "THS_PER"
+            ),
+            None,
+        )
+        ind_38 = next(
+            (
+                i
+                for i in indicators
+                if f"_cno38_{sex_tag}_" in i.indicator_id and i.unit == "THS_PER"
+            ),
+            None,
+        )
+        if ind_27 is None or ind_38 is None:
+            continue
+        map_27 = {(p.year, p.subperiod): p for p in ind_27.points if p.subperiod is not None}
+        map_38 = {(p.year, p.subperiod): p for p in ind_38.points if p.subperiod is not None}
+        sex_points: list[TimeSeriesPoint] = []
+        sex_map: dict[tuple[int, int], TimeSeriesPoint] = {}
+        for year, quarter in sorted(set(map_27) & set(map_38)):
+            if quarter is None:
+                continue
+            p27 = map_27[(year, quarter)]
+            p38 = map_38[(year, quarter)]
+            val = (
+                None if p27.value is None or p38.value is None else round(p27.value + p38.value, 1)
+            )
+            status = (
+                PeriodStatus.PROVISIONAL
+                if PeriodStatus.PROVISIONAL in (p27.status, p38.status)
+                else PeriodStatus.FINAL
+            )
+            pt = TimeSeriesPoint(
+                period=f"{year}Q{quarter}",
+                year=year,
+                subperiod=quarter,
+                frequency=PeriodFrequency.QUARTERLY,
+                geo=SPAIN_GEO_CODE,
+                value=val,
+                unit="THS_PER",
+                status=status,
+                taxonomy=metadata.taxonomy,
+            )
+            sex_points.append(pt)
+            sex_map[(year, quarter)] = pt
+        if sex_points:
+            sex_totals[sex_tag] = sex_map
+            combined.append(
+                MarketIndicator(
+                    indicator_id=f"ine_{metadata.dataset_id}_ict_{sex_tag}_ths",
+                    label=f"Total Nacional. {label_es}. Ocupaciones TIC (CNO-11 27+38). Valor absoluto.",
+                    taxonomy=metadata.taxonomy,
+                    frequency=PeriodFrequency.QUARTERLY,
+                    unit="THS_PER",
+                    points=tuple(sex_points),
+                    source=metadata,
+                )
+            )
+
+    if "female" in sex_totals and "male" in sex_totals:
+        f_map = sex_totals["female"]
+        m_map = sex_totals["male"]
+        share_points: list[TimeSeriesPoint] = []
+        for year, quarter in sorted(set(f_map) & set(m_map)):
+            pf = f_map[(year, quarter)]
+            pm = m_map[(year, quarter)]
+            if pf.value is None or pm.value is None or (pf.value + pm.value) <= 0:
+                share_val: float | None = None
+            else:
+                share_val = round(100.0 * pf.value / (pf.value + pm.value), 2)
+            status = (
+                PeriodStatus.PROVISIONAL
+                if PeriodStatus.PROVISIONAL in (pf.status, pm.status)
+                else PeriodStatus.FINAL
+            )
+            share_points.append(
+                TimeSeriesPoint(
+                    period=f"{year}Q{quarter}",
+                    year=year,
+                    subperiod=quarter,
+                    frequency=PeriodFrequency.QUARTERLY,
+                    geo=SPAIN_GEO_CODE,
+                    value=share_val,
+                    unit="PC_EMP",
+                    status=status,
+                    taxonomy=metadata.taxonomy,
+                )
+            )
+        if share_points:
+            combined.append(
+                MarketIndicator(
+                    indicator_id=f"ine_{metadata.dataset_id}_ict_female_share_pct",
+                    label="Total Nacional. Cuota femenina. Ocupaciones TIC (CNO-11 27+38). Porcentaje.",
+                    taxonomy=metadata.taxonomy,
+                    frequency=PeriodFrequency.QUARTERLY,
+                    unit="PC_EMP",
+                    points=tuple(share_points),
                     source=metadata,
                 )
             )

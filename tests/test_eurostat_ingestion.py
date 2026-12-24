@@ -89,3 +89,26 @@ def test_eurostat_client_requests_all_eu27_and_separates_taxonomies(tmp_path: Pa
     assert es_2025.status is PeriodStatus.PROVISIONAL
     assert len(sec_inds) == 1
     assert sec_inds[0].unit == "THS_PER"
+
+
+def test_eurostat_client_fetches_ict_specialists_by_sex(tmp_path: Path) -> None:
+    fixture = Path("tests/fixtures/eurostat_isoc_sks_itsps.json").read_bytes()
+    captured: list[httpx.URL] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request.url)
+        return httpx.Response(200, content=fixture)
+
+    client = EurostatClient(http_client=OfficialHttpClient(transport=httpx.MockTransport(handler)))
+    meta, indicators = client.fetch_ict_specialists_by_sex(tmp_path, window_years=5)
+
+    assert meta.dataset_id == "isoc_sks_itsps"
+    assert meta.taxonomy is TaxonomyScope.ICT_SPECIALISTS_ISCO
+    assert set(captured[0].params.get_list("sex")) == {"F", "M"}
+    ids = {i.indicator_id for i in indicators}
+    assert "eurostat_isoc_sks_itsps_f_pc" in ids
+    assert "eurostat_isoc_sks_itsps_m_pc" in ids
+    fem = next(i for i in indicators if i.indicator_id == "eurostat_isoc_sks_itsps_f_pc")
+    es_2025 = next(p for p in fem.points if p.geo == "ES" and p.year == 2025)
+    assert es_2025.value == 19.8
+    assert es_2025.status is PeriodStatus.PROVISIONAL

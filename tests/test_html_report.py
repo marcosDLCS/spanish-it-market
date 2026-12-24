@@ -253,3 +253,50 @@ def test_html_report_persists_preferences_auto_theme_and_keyboard_tooltips(
     assert "data-tooltip=" in html
     assert ".chart-point:focus-visible" in html
     assert "evt.key === 'Escape'" in html
+
+
+def test_gender_gap_curation_and_html_section_with_unique_svg_ids(tmp_path: Path) -> None:
+    now = datetime(2026, 12, 23, 18, 0, tzinfo=UTC)
+    input_dir = tmp_path / ".input"
+    manager = ManifestManager(input_dir)
+    sex_bytes = Path("tests/fixtures/eurostat_isoc_sks_itsps.json").read_bytes()
+    ict_bytes = Path("tests/fixtures/eurostat_isoc_sks_itspt.json").read_bytes()
+
+    m1 = manager.write_snapshot(
+        source=DataSource.EUROSTAT,
+        filename="eurostat_isoc_sks_itspt.json",
+        raw_bytes=ict_bytes,
+        dataset_id="isoc_sks_itspt",
+        title="Eurostat ICT",
+        taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+        official_url="https://ec.europa.eu/eurostat/databrowser/view/isoc_sks_itspt/default/table",
+        api_url="https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/isoc_sks_itspt",
+        retrieved_at=now,
+    )
+    m2 = manager.write_snapshot(
+        source=DataSource.EUROSTAT,
+        filename="eurostat_isoc_sks_itsps.json",
+        raw_bytes=sex_bytes,
+        dataset_id="isoc_sks_itsps",
+        title="Eurostat ICT by sex",
+        taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+        official_url="https://ec.europa.eu/eurostat/databrowser/view/isoc_sks_itsps/default/table",
+        api_url="https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/isoc_sks_itsps",
+        retrieved_at=now,
+    )
+    manager.save_entries([m1, m2])
+    curated = MarketCurator(window_years=5).curate(input_dir, tmp_path / ".curated")
+    assert curated.ict_female_share_spain is not None
+    assert curated.ict_female_share_spain.latest_value == 19.8
+    assert curated.ict_female_share_ranking is not None
+    assert curated.ict_female_share_ranking.spain_rank == 3
+
+    html_en = generate_html_report(curated, lang="en")
+    html_es = generate_html_report(curated, lang="es")
+    assert 'id="gender-heading"' in html_en
+    assert "Gender Gap in ICT Specialists" in html_en
+    assert "Brecha de género en especialistas TIC" in html_es
+    assert "Women represented 19.8% of ICT specialists in Spain" in html_en
+    assert "Las mujeres representaron el 19.8%" in html_es
+    grad_ids = re.findall(r'<linearGradient id="([^"]+)"', html_en)
+    assert len(grad_ids) == len(set(grad_ids)) and len(grad_ids) >= 2

@@ -218,6 +218,19 @@ OFFICIAL_DATASETS: Final[dict[str, DatasetDescriptor]] = {
             "curated peers, and all 27 EU member states."
         ),
     ),
+    "eurostat_isoc_sks_itsps": DatasetDescriptor(
+        source=DataSource.EUROSTAT,
+        dataset_id="isoc_sks_itsps",
+        title="Eurostat — Employed ICT specialists by sex (% and thousands)",
+        taxonomy=TaxonomyScope.ICT_SPECIALISTS_ISCO,
+        frequency=PeriodFrequency.ANNUAL,
+        official_url="https://ec.europa.eu/eurostat/databrowser/view/isoc_sks_itsps/default/table",
+        api_url="https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/isoc_sks_itsps",
+        description=(
+            "Annual ICT specialists by sex (ISCO-08) across all industries for Spain, EU-27 "
+            "aggregate, curated peers, and all 27 EU member states."
+        ),
+    ),
     "eurostat_lfsa_egan2": DatasetDescriptor(
         source=DataSource.EUROSTAT,
         dataset_id="lfsa_egan2",

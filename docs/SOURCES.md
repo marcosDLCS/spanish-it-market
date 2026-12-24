@@ -77,6 +77,7 @@ These series are never merged or summed in `.curated/`, CLI tables, or HTML char
 | Dataset Code | Title | Taxonomy Scope | Units | Filters | Official Portal | API Endpoint |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `isoc_sks_itspt` | Employed ICT specialists | `ict_specialists_isco` | `THS`, `PC_EMP` | Annual, ES + `EU27_2020` + 27 EU member states | `https://ec.europa.eu/eurostat/databrowser/view/isoc_sks_itspt/default/table` | `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/isoc_sks_itspt` |
+| `isoc_sks_itsps` | Employed ICT specialists by sex | `ict_specialists_isco` | `PC`, `THS` | Annual, `sex=F`/`M`, ES + `EU27_2020` + 27 EU member states | `https://ec.europa.eu/eurostat/databrowser/view/isoc_sks_itsps/default/table` | `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/isoc_sks_itsps` |
 | `lfsa_egan2` | Employment by NACE Rev.2 activity | `it_sector_nace_j62` | `THS_PER` | Annual, `nace_r2=J`, `sex=T`, `age=Y15-64`, ES + `EU27_2020` + 27 EU member states | `https://ec.europa.eu/eurostat/databrowser/view/lfsa_egan2/default/table` | `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/lfsa_egan2` |
 
 **European Benchmark Set:**

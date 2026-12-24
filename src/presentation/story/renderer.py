@@ -17,6 +17,7 @@ from src.presentation.story.scripts import render_story_script
 from src.presentation.story.sections import (
     render_cno_breakdown_details,
     render_cno_glossary_html,
+    render_gender_section_html,
     render_sepe_annual_block,
     render_sepe_monthly_block,
     status_pill_html,
@@ -67,8 +68,9 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
     has_ine_ict = ine_ict is not None
 
     euro_ict_meta = _find_entry(curated, DataSource.EUROSTAT, "isoc_sks_itspt")
+    euro_sex_meta = _find_entry(curated, DataSource.EUROSTAT, "isoc_sks_itsps")
     euro_sec_meta = _find_entry(curated, DataSource.EUROSTAT, "lfsa_egan2")
-    ine_meta = _find_entry(curated, DataSource.INE)
+    ine_meta = _find_entry(curated, DataSource.INE, "65134") or _find_entry(curated, DataSource.INE)
     sepe_entries = [e for e in curated.manifest.entries if e.source is DataSource.SEPE]
 
     es_kpi_val = _fmt(ict_es.latest_value, 1, "%") if ict_es else "—"
@@ -314,6 +316,20 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         for entry in curated.manifest.entries
     )
 
+    gender_section_html = render_gender_section_html(
+        curated,
+        ui=ui,
+        lang=active_lang,
+        euro_sex_meta=euro_sex_meta,
+        ine_meta=ine_meta,
+    )
+    gender_nav_html = (
+        f'<a class="nav-pill" href="#gender-heading" data-i18n="nav_gender">'
+        f"{escape(ui['nav_gender'])}</a>"
+        if gender_section_html
+        else ""
+    )
+
     script_js = render_story_script(catalog, active_lang)
     edition_date = curated.manifest.generated_at.strftime("%Y-%m-%d UTC")
 
@@ -357,6 +373,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
       <a class="nav-pill" href="#ch2-heading" data-i18n="nav_ch2">{escape(ui["nav_ch2"])}</a>
       <a class="nav-pill" href="#ch3-heading" data-i18n="{nav_ch3_key}">{escape(ui[nav_ch3_key])}</a>
       <a class="nav-pill" href="#ch4-heading" data-i18n="{nav_ch4_key}">{escape(ui[nav_ch4_key])}</a>
+      {gender_nav_html}
       <a class="nav-pill" href="#ch5-heading" data-i18n="nav_ch5">{escape(ui["nav_ch5"])}</a>
     </nav>
 
@@ -468,6 +485,8 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
       {sepe_blocks}
       {sepe_sources}
     </section>
+
+    {gender_section_html}
 
     <section class="chapter" aria-labelledby="ch5-heading">
       <div class="chapter-header">

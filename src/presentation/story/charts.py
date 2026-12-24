@@ -191,7 +191,7 @@ def render_spain_vs_eu27_line_svg(
         for p in periods
     ]
 
-    area_id = "grad-area-es-eu"
+    area_id = f"grad-area-{_safe_svg_id(title)}"
     eu_svg, _, eu_last = _line_series_svg(
         sorted(eu_points, key=lambda p: p.period),
         color="var(--accent-eu)",
@@ -365,7 +365,7 @@ def render_ine_quarterly_line_svg(
         if idx % label_step == 0 or idx == len(periods) - 1
     ]
 
-    area_id = "grad-area-ine"
+    area_id = f"grad-area-ine-{_safe_svg_id(title)}"
     line_svg, first_pt, last_pt = _line_series_svg(
         ordered,
         color="var(--accent-es)",

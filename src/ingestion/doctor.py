@@ -14,6 +14,7 @@ from src.domain.models import MarketIndicator, SourceMetadata
 from src.domain.sources import DataSource, PeriodStatus
 from src.ingestion.eurostat import (
     EUROSTAT_ICT_DATASET,
+    EUROSTAT_ICT_SEX_DATASET,
     _build_indicators_from_rows,
     decode_jsonstat_cube,
 )
@@ -97,20 +98,29 @@ def parse_snapshot_indicators(
         if not isinstance(decoded_euro, Mapping):
             raise IngestionError(f"Eurostat snapshot '{entry.dataset_id}' must be a JSON object.")
         rows = decode_jsonstat_cube(decoded_euro)
-        labels = (
-            {
+        extra_group_dim: str | None = None
+        if entry.dataset_id == EUROSTAT_ICT_DATASET:
+            labels = {
                 "THS": "Employed ICT specialists (thousands)",
                 "PC_EMP": "Employed ICT specialists (% of total employment)",
             }
-            if entry.dataset_id == EUROSTAT_ICT_DATASET
-            else {"THS_PER": "Employed persons in NACE Rev.2 Section J (thousands)"}
-        )
+        elif entry.dataset_id == EUROSTAT_ICT_SEX_DATASET:
+            labels = {
+                "F:PC": "Female share of ICT specialists (%)",
+                "M:PC": "Male share of ICT specialists (%)",
+                "F:THS": "Female employed ICT specialists (thousands)",
+                "M:THS": "Male employed ICT specialists (thousands)",
+            }
+            extra_group_dim = "sex"
+        else:
+            labels = {"THS_PER": "Employed persons in NACE Rev.2 Section J (thousands)"}
         return _build_indicators_from_rows(
             rows,
             entry,
             dataset_code=entry.dataset_id,
             unit_labels=labels,
             window_years=window_years,
+            extra_group_dim=extra_group_dim,
         )
 
     if entry.source is DataSource.SEPE:
