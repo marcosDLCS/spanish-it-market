@@ -12,7 +12,7 @@ from src.domain.models import TimeSeriesPoint
 from src.domain.sources import PeriodStatus
 from src.i18n import t
 from src.presentation.console import get_console, is_plain_mode
-from src.presentation.views.common import format_period_status_marker, render_provenance_table
+from src.presentation.views.common import format_period_status_marker
 
 
 def _fmt_num(val: float | None, decimals: int = 1, suffix: str = "") -> str:
@@ -248,4 +248,3 @@ def render_console_report(curated: CuratedDataset, *, lang: str = "en") -> None:
         )
 
     con.print(f"[muted]* {t('report.footnote_partial', lang)}[/muted]")
-    render_provenance_table(curated.manifest, lang=lang)

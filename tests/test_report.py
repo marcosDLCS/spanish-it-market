@@ -148,11 +148,20 @@ def test_console_and_cli_report_end_to_end(tmp_path: Path, monkeypatch: pytest.M
 
     res = runner.invoke(app, ["--plain", "report", "--lang", "es"])
     assert res.exit_code == 0
-    assert "isoc_sks_itspt" in res.output
-    assert "79281" in res.output
+    assert "4.8%" in res.output
+    assert "760.0*" in res.output
+    assert "ES" in res.output
+    # Sources and URLs are intentionally omitted from console output.
+    assert "FUENTES Y TRAZABILIDAD" not in res.output
+    assert "SOURCES & PROVENANCE" not in res.output
+    assert "https://" not in res.output
+    assert "isoc_sks_itspt" not in res.output
     report_file = tmp_path / ".output" / "sim_it_market_report.html"
     assert report_file.is_file()
-    assert "<!DOCTYPE html>" in report_file.read_text(encoding="utf-8")
+    html_text = report_file.read_text(encoding="utf-8")
+    assert "<!DOCTYPE html>" in html_text
+    assert "isoc_sks_itspt" in html_text
+    assert "79281" in html_text
 
 
 def test_report_clears_previous_output_files(
