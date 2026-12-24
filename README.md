@@ -3,7 +3,7 @@
 > Python CLI tool and reporting engine analyzing the **last 5 years of IT labour-market evolution in Spain vs. Europe**, backed exclusively by official public datasets from **INE**, **SEPE (Datos del Paro)**, and **Eurostat**.
 
 [![Python](https://img.shields.io/badge/Python-3.14+-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
-[![Version](https://img.shields.io/badge/version-2026.12.023-blue.svg)](pyproject.toml)
+[![Version](https://img.shields.io/badge/version-2026.12.024-blue.svg)](pyproject.toml)
 [![CLI Framework](https://img.shields.io/badge/CLI-Typer-009688?style=flat)](https://typer.tiangolo.com/)
 [![Terminal UI](https://img.shields.io/badge/UI-Rich-E9573F?style=flat)](https://rich.readthedocs.io/)
 [![Code Style: Ruff](https://img.shields.io/badge/Code%20Style-Ruff-000000?style=flat&logo=ruff&logoColor=white)](https://astral.sh/ruff)
@@ -51,7 +51,7 @@ sim report                         # Render 80-col summary + export .output/ HTM
 
 | Command | Key Options | Purpose |
 | :--- | :--- | :--- |
-| `sim fetch` | `-s/--source`, `--ine-mcp`, `--ine-mcp-url`, `--ine-mcp-cmd`, `--sepe-url`, `-y/--years`, `-l/--lang` | Clean `.input/`, fetch official snapshots, and write `.input/manifest.json` |
+| `sim fetch` | `-s/--source`, `--ine-table`, `--fresh`, `--ine-mcp`, `--ine-mcp-url`, `--ine-mcp-cmd`, `--sepe-url`, `-y/--years`, `-l/--lang` | Refresh selected source(s) (preserving unaffected `.input/` snapshots) and update `.input/manifest.json` |
 | `sim doctor` | `--stale-days`, `-l/--lang` | Audit manifests, SHA-256 digests, schemas, staleness, and partial periods |
 | `sim report` | `-l/--lang`, `-o/--output-dir`, `--no-html`, `-y/--years` | Curate `.curated/`, remove prior `.output/` reports, render CLI summary & export HTML |
 | `sim config` | `-l/--lang`, `-y/--years`, `--ine-mcp/--no-ine-mcp`, `--ine-mcp-url`, `--ine-mcp-cmd` | Inspect or update persistent settings in `.sim_config.json` |

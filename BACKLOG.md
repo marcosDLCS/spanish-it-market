@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `DOC-1` | `P2` | `Documentation` | Didactical Documentation | Sync Bilingual Guides & `SOURCES.md` with Current CLI/SEPE Behavior + Troubleshooting |
 | `FEAT-1` | `P2` | `Features` | New Disruptive Features | ICT Specialists Gender Gap Analysis (`ict_specialists_isco`: INE `65134` & Eurostat `isoc_sks_itsps`) |
 | `FEAT-2` | `P3` | `Features` | New Disruptive Features | Spain vs. EU IT Sector Salaries & Labour Costs (`it_sector_nace_j62`: INE ETCL/EES & Eurostat `lc_lci_lev`) |
 
@@ -73,12 +72,7 @@ _No pending tasks._
 
 ## 📚 Documentation
 
-### `DOC-1` (`P2`) — Sync Bilingual Guides & `SOURCES.md` with Current CLI/SEPE Behavior + Troubleshooting
-- **Goal:** Keep `docs/GUIDE_EN.md`, `docs/GUIDE_ES.md`, `docs/SOURCES.md`, and `README.md` 100% accurate with selective `sim fetch`, local SEPE files, `--ine-table`, and common operational troubleshooting.
-- **Target Components:** `docs/GUIDE_EN.md`, `docs/GUIDE_ES.md`, `docs/SOURCES.md`, and `README.md`.
-- **Acceptance Criteria:**
-  1. Update both `docs/GUIDE_EN.md` and `docs/GUIDE_ES.md` with strict EN/ES structural parity covering selective `--source` fetches, local `.input/sepe/` usage, `--ine-table`, and a concise Troubleshooting section (TLS/certs, stale snapshots, provisional `*` markers, SEPE `SKIP` status, `--ine-mcp` connection checks).
-  2. Confirm `docs/SOURCES.md` and `README.md` match all CLI flags, taxonomy tags, and dataset codes with zero drift.
+_No pending tasks._
 
 ---
 

@@ -39,7 +39,7 @@ These series are never merged or summed in `.curated/`, CLI tables, or HTML char
 | **Cadence** | Quarterly (`T1`–`T4` / `FK_Periodo` `19`–`22`) |
 | **Default API Endpoint** | `https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65134` |
 | **Official Portal URL** | `https://www.ine.es/jaxiT3/Tabla.htm?t=65134` |
-| **Optional Sector Tables** | `65123` (CNAE-2009 Section J / Div. 62) and `79281` (CNAE-2025, from 2026Q1) — `it_sector_nace_j62` |
+| **Optional Sector Tables** | `65123` (CNAE-2009 Section J / Div. 62) and `79281` (CNAE-2025, from 2026Q1) — `it_sector_nace_j62` (selectable via `--ine-table`) |
 | **Optional MCP Adapter** | Compatible with [`es-ine/mcp`](https://github.com/es-ine/mcp) — Operation `EPA` (`293`, *Encuesta de Población Activa*), tool `ine_select_multiple_table_data` (`det=2`, `tip="AM"`). |
 | **Filters Applied** | National total (`Ambos sexos`), CNO-11 subgroup `27` (*Profesionales de las tecnologías de la información*) and subgroup `38` (*Técnicos de las tecnologías de la información y las comunicaciones (TIC)*) across **all economic sectors**. Combined `Total TIC (27+38)` is computed strictly on shared non-null quarters. |
 

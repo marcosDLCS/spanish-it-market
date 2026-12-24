@@ -52,7 +52,7 @@ Run bare `sim` at any time to see the 80-column overview banner and command tabl
 
 | Command | Common Flags | What It Does |
 | :--- | :--- | :--- |
-| `sim fetch` | `-s/--source`, `--ine-mcp`, `--ine-mcp-url`, `--ine-mcp-cmd`, `--sepe-url`, `-y/--years`, `-l/--lang` | Cleans `.input/`, downloads fresh official snapshots, and writes `.input/manifest.json`. |
+| `sim fetch` | `-s/--source`, `--ine-table`, `--fresh`, `--ine-mcp`, `--ine-mcp-url`, `--ine-mcp-cmd`, `--sepe-url`, `-y/--years`, `-l/--lang` | Refreshes selected source(s) (preserving unaffected `.input/` snapshots unless `--fresh` is passed) and updates `.input/manifest.json`. |
 | `sim doctor` | `--stale-days`, `-l/--lang` | Audits SHA-256 checksums, schemas, staleness, and provisional/incomplete periods without modifying `.input/`. |
 | `sim report` | `-l/--lang`, `-o/--output-dir`, `--no-html`, `-y/--years` | Verifies `.input/`, exports `.curated/`, deletes previous `.output/` reports, prints the 80-column Rich summary, and writes `.output/sim_it_market_report.html`. |
 | `sim config` | `-l/--lang`, `-y/--years`, `--ine-mcp/--no-ine-mcp`, `--ine-mcp-url`, `--ine-mcp-cmd` | Inspects or persists defaults in `.sim_config.json`. |
@@ -72,7 +72,7 @@ sim report
 
 ## 4. INE Direct Tempus3 API vs. Optional `--ine-mcp` Adapter
 
-By default, `sim fetch` calls the official **INE Tempus3 JSON API** directly over HTTPS (`https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65134` — primary 5-year quarterly EPA series for CNO-11 ICT occupations `27` & `38` across all sectors; sector-based CNAE tables `65123` / `79281` remain supported via API parameter). No extra server or account is required.
+By default, `sim fetch` calls the official **INE Tempus3 JSON API** directly over HTTPS (`https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65134` — primary 5-year quarterly EPA series for CNO-11 ICT occupations `27` & `38` across all sectors; switch tables explicitly with `--ine-table 65123` for CNAE-2009 or `--ine-table 79281` for CNAE-2025). No extra server or account is required.
 
 If you prefer querying INE through the official open-source [`es-ine/mcp`](https://github.com/es-ine/mcp) server, pass `--ine-mcp`:
 
@@ -103,7 +103,7 @@ You can also supply files manually:
    sim fetch --source sepe --sepe-url "https://sede.sepe.gob.es/es/portaltrabaja/resources/sede/datos_abiertos/datos/<FILE>.csv"
    ```
    Only HTTPS URLs hosted on official allowlisted domains (`sede.sepe.gob.es`, `www.sepe.es`, `datos.gob.es`) are accepted.
-2. **Local official snapshot:** Place downloaded official SEPE `.xls`/`.xlsx`/`.csv` files into `.input/sepe/` and run `sim fetch --source sepe`. `sim` parses BIFF8 `.xls` natively (stdlib only) and auto-detects CSV encoding/delimiters, recording each file's SHA-256 digest in `.input/manifest.json`.
+2. **Local official snapshot:** Place downloaded official SEPE `.xls`/`.xlsx`/`.csv` files into `.input/sepe/` and run `sim fetch --source sepe`. Selective fetches preserve existing local SEPE files and unaffected `.input/<other>/` snapshots while merging `.input/manifest.json` (pass `--fresh` to wipe all of `.input/` first). `sim` parses BIFF8 `.xls` natively (stdlib only) and auto-detects CSV encoding/delimiters, recording each file's SHA-256 digest in `.input/manifest.json`.
 
 When neither a URL nor a local file is provided, `sim fetch` cleanly marks SEPE as `SKIP` instead of fabricating figures.
 
@@ -148,3 +148,16 @@ Follow these four steps to verify any figure shown in the console or HTML report
    The digest must match both `.input/manifest.json` and the **Provenance & SHA-256 Verification Appendix** inside `.output/sim_it_market_report.html`.
 4. **Cross-check on the official portal:**
    Click the `official_url` link directly under the chart, table, or appendix row to inspect the live INE, SEPE, or Eurostat publication yourself.
+
+---
+
+## 8. Troubleshooting
+
+| Symptom | Likely Cause | Resolution |
+| :--- | :--- | :--- |
+| **TLS / SSL certificate error** | Outdated system CA bundle or corporate proxy | Ensure `certifi` is installed inside `.venv` (`pip install -U certifi`) and retry `sim fetch`. |
+| **Stale snapshot warning in `sim doctor`** | Snapshot older than `--stale-days` (default `35`) | Re-run `sim fetch` (or `--source <name>` for one provider) or adjust `--stale-days` if intentionally auditing an archive. |
+| **Asterisk `*` / hatched bar on latest period** | Official provisional (`p`) or incomplete YTD (`month < 12`) release | Expected data-truth marker: those periods remain visible for transparency and are excluded from full-year YoY `%` and CAGR. |
+| **SEPE shows `SKIP`** | No official URL discovered, offline run, or empty `.input/sepe/` | Pass `--sepe-url <HTTPS_URL>` from an allowlisted domain or copy official `.xls`/`.xlsx`/`.csv` files into `.input/sepe/` and run `sim fetch --source sepe`. |
+| **`--ine-mcp` connection or command error** | Missing executable, shell metacharacters, embedded credentials, or non-loopback HTTP URL | Verify `uvx ine-mcp` works standalone, avoid shell operators (`;`, `|`, `&`, `$(...)`), and use HTTPS or loopback HTTP (`127.0.0.1` / `localhost`) for `--ine-mcp-url`. |
+| **HTML report preferences do not persist** | Browser blocks `localStorage` on `file://` origins | Safe fallback is built in: toggles still work for the current session without errors, and initial theme respects `prefers-color-scheme: dark`. |
