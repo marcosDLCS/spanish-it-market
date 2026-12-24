@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `SEC-1` | `P1` | `Security` | Security & Hygiene | Harden `IneMcpClient` Allowlisting, HTML/SVG Escaping Guard & Local Dependency Audit |
 | `COH-1` | `P2` | `Cohesion` | Simplicity / Cohesion | Deduplicate Number Formatters & Tighten Chart/Renderer Type Contracts |
 | `SIMP-1` | `P2` | `Simplicity` | Simplicity | Split Monolithic `sepe.py` & `renderer.py` Modules and Remove Dead Code |
 | `DES-1` | `P2` | `Design` | Accessibility / Design | Persist HTML Report Preferences, Auto-Theme & Keyboard-Accessible Chart Tooltips |
@@ -77,13 +76,7 @@ _No pending tasks._
 
 ## 🛡️ Security
 
-### `SEC-1` (`P1`) — Harden `IneMcpClient` Allowlisting, HTML/SVG Escaping Guard & Local Dependency Audit
-- **Goal:** Tighten local security boundaries around optional `--ine-mcp` transport, verify XSS safety across inline HTML/SVG rendering, and enforce lean, known-safe dependency bounds locally.
-- **Target Components:** `src/ingestion/ine_mcp.py`, `src/security.py`, `src/presentation/story/renderer.py`, `src/presentation/story/charts.py`, `tests/test_ine_ingestion.py`, `tests/test_security.py`, and `tests/test_html_report.py`.
-- **Acceptance Criteria:**
-  1. `IneMcpClient` validates stdio `mcp_command` executables against safe invocation rules (rejecting empty/shell-metacharacter injection vectors) and warns or validates non-loopback `--ine-mcp-url` hosts cleanly with typed `ValidationError`.
-  2. Automated tests verify that adversarial characters (`<script>`, `"</script>"`, quotes, SVG injection payloads) in metadata, URLs, labels, or series titles are strictly escaped in rendered HTML, inline SVG `<title>`/`<desc>`, and embedded i18n `<script>` JSON.
-  3. `src/security.py` includes a check verifying `pyproject.toml` dependencies have explicit lower-bound pins and zero unapproved runtime bloat, covered by unit tests.
+_No pending tasks._
 
 ---
 

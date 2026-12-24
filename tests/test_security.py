@@ -11,6 +11,7 @@ from src.domain import OFFICIAL_ALLOWED_HOSTS, ValidationError, validate_officia
 from src.ingestion.http import OfficialHttpClient
 from src.ingestion.ine_mcp import IneMcpClient
 from src.security import (
+    audit_pyproject_dependencies,
     check_forbidden_tracked_path,
     main,
     mask_sensitive,
@@ -99,3 +100,17 @@ def test_http_client_enforces_allowlist(bad_url: str) -> None:
 def test_ine_mcp_rejects_non_loopback_http() -> None:
     with pytest.raises(ValidationError):
         IneMcpClient(mcp_url="http://ine-mcp.example.com/mcp")
+
+
+def test_audit_pyproject_dependencies_passes_repo_and_flags_issues(tmp_path: Path) -> None:
+    assert audit_pyproject_dependencies(Path("pyproject.toml")) == []
+
+    bad = tmp_path / "pyproject.toml"
+    bad.write_text(
+        '[project]\ndependencies = ["httpx", "pandas>=2.0", "rich>=13.9.0"]\n',
+        encoding="utf-8",
+    )
+    findings = audit_pyproject_dependencies(bad)
+    rules = {(f.rule, f.excerpt) for f in findings}
+    assert ("unpinned dependency", "httpx") in rules
+    assert ("disallowed runtime dependency", "pandas") in rules

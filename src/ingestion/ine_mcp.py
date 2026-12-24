@@ -30,8 +30,33 @@ from src.ingestion.manifest import ManifestManager
 
 MCP_TOOL_TABLE_DATA: Final[str] = "ine_select_multiple_table_data"
 _LOOPBACK_HOSTS: Final[frozenset[str]] = frozenset({"127.0.0.1", "localhost", "::1"})
+_SHELL_META_TOKENS: Final[tuple[str, ...]] = (";", "|", "&", "`", "$(", ">", "<", "\n", "\r")
 
 RpcCaller = Callable[[str, Mapping[str, object]], Mapping[str, object]]
+
+
+def _validate_mcp_command(command: str) -> tuple[str, ...]:
+    """Validate a local stdio MCP command against shell-injection and traversal vectors."""
+    cleaned = command.strip()
+    if not cleaned:
+        raise ValidationError("INE MCP stdio command must not be empty.")
+    for token in _SHELL_META_TOKENS:
+        if token in cleaned:
+            raise ValidationError(
+                f"INE MCP stdio command contains disallowed shell metacharacter '{token}'."
+            )
+    try:
+        args = shlex.split(cleaned)
+    except ValueError as exc:
+        raise ValidationError(f"INE MCP stdio command could not be parsed: {exc}") from exc
+    if not args or not args[0].strip():
+        raise ValidationError("INE MCP stdio command must specify an executable.")
+    executable = args[0]
+    if ".." in Path(executable).parts:
+        raise ValidationError(
+            f"INE MCP stdio executable must not contain path traversal ('..'): '{executable}'."
+        )
+    return tuple(args)
 
 
 def _validate_mcp_url(url: str) -> str:
@@ -40,6 +65,12 @@ def _validate_mcp_url(url: str) -> str:
     parsed = urlparse(cleaned)
     scheme = parsed.scheme.lower()
     host = (parsed.hostname or "").lower()
+    if parsed.username is not None or parsed.password is not None:
+        raise ValidationError("MCP URL must not embed user credentials.")
+    try:
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValidationError(f"MCP URL has an invalid port: '{cleaned}'.") from exc
     if scheme == "https" and host:
         return cleaned
     if scheme == "http" and host in _LOOPBACK_HOSTS:
@@ -130,6 +161,8 @@ class IneMcpClient:
     ) -> None:
         self._mcp_url = _validate_mcp_url(mcp_url) if mcp_url else None
         self._mcp_command = mcp_command.strip()
+        if self._mcp_url is None and rpc_caller is None:
+            _validate_mcp_command(self._mcp_command)
         self._transport = transport
         self._rpc_caller = rpc_caller
         self._timeout = timeout
@@ -163,9 +196,7 @@ class IneMcpClient:
         return decoded
 
     def _call_stdio(self, method: str, params: Mapping[str, object]) -> Mapping[str, object]:
-        if not self._mcp_command:
-            raise ValidationError("INE MCP stdio command must not be empty.")
-        args = shlex.split(self._mcp_command)
+        args = list(_validate_mcp_command(self._mcp_command))
         messages = [
             {
                 "jsonrpc": "2.0",

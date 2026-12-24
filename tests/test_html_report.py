@@ -204,3 +204,30 @@ def test_html_report_updates_document_title_on_language_switch(tmp_path: Path) -
         in html_es
     )
     assert "if (dict.hero_title !== undefined) document.title = dict.hero_title;" in html_en
+
+
+def test_html_report_escapes_adversarial_xss_payloads(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    from src.curation.curator import CuratedDataset
+    from src.domain.models import ProvenanceManifest
+
+    curated = _build_curated(tmp_path)
+    assert isinstance(curated, CuratedDataset)
+
+    payload = '<script>alert(1)</script></script><svg onload="alert(2)">'
+    poisoned_entries = tuple(
+        replace(entry, dataset_id=payload, title=payload) for entry in curated.manifest.entries
+    )
+    poisoned = replace(
+        curated,
+        manifest=ProvenanceManifest(
+            schema_version=curated.manifest.schema_version,
+            generated_at=curated.manifest.generated_at,
+            entries=poisoned_entries,
+        ),
+    )
+    html = generate_html_report(poisoned, lang="en")
+    assert "<script>alert(1)</script>" not in html
+    assert '<svg onload="alert(2)">' not in html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html

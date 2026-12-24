@@ -210,3 +210,34 @@ def test_ine_65134_default_cno_occupations_and_combined_total(tmp_path: Path) ->
         ("2025Q3", 738.9, PeriodStatus.FINAL),
         ("2026Q3", 780.4, PeriodStatus.PROVISIONAL),
     ]
+
+
+@pytest.mark.parametrize(
+    "bad_cmd",
+    [
+        "",
+        "   ",
+        "uvx ine-mcp; rm -rf /",
+        "uvx ine-mcp | cat",
+        "uvx ine-mcp && echo pwn",
+        "uvx `whoami`",
+        "$(evil) ine-mcp",
+        "../bin/ine-mcp",
+    ],
+)
+def test_ine_mcp_rejects_unsafe_stdio_commands(bad_cmd: str) -> None:
+    with pytest.raises(ValidationError):
+        IneMcpClient(mcp_command=bad_cmd)
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    [
+        "https://user:pass@example.com/mcp",
+        "https://example.com:99999/mcp",
+        "ftp://example.com/mcp",
+    ],
+)
+def test_ine_mcp_rejects_credentials_and_bad_ports(bad_url: str) -> None:
+    with pytest.raises(ValidationError):
+        IneMcpClient(mcp_url=bad_url)

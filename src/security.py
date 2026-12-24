@@ -6,10 +6,29 @@ import argparse
 import re
 import subprocess
 import sys
+import tomllib
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
+
+DISALLOWED_RUNTIME_DEPS: Final[frozenset[str]] = frozenset(
+    {
+        "bokeh",
+        "django",
+        "flask",
+        "matplotlib",
+        "pandas",
+        "playwright",
+        "plotly",
+        "requests",
+        "selenium",
+    }
+)
+_DEP_PIN_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]+\])?\s*(>=|==|~=)\s*[0-9]"
+)
+_DEP_NAME_RE: Final[re.Pattern[str]] = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
 
 TRACKED_FORBIDDEN_PREFIXES: Final[tuple[str, ...]] = (
     ".input/",
@@ -281,6 +300,51 @@ def scan_history(repo_root: Path) -> list[SecurityFinding]:
     return findings
 
 
+def audit_pyproject_dependencies(pyproject_path: Path) -> list[SecurityFinding]:
+    """Verify runtime dependencies in pyproject.toml have explicit pins and stay lean."""
+    if not pyproject_path.is_file():
+        return []
+    try:
+        parsed = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        return [
+            SecurityFinding(
+                location=pyproject_path.name,
+                rule="invalid pyproject.toml",
+                excerpt=str(exc)[:80],
+            )
+        ]
+
+    project = parsed.get("project")
+    deps = project.get("dependencies") if isinstance(project, dict) else None
+    if not isinstance(deps, list):
+        return []
+
+    findings: list[SecurityFinding] = []
+    for raw_dep in deps:
+        if not isinstance(raw_dep, str):
+            continue
+        name_match = _DEP_NAME_RE.match(raw_dep)
+        pkg_name = name_match.group(1).lower().replace("_", "-") if name_match else raw_dep.strip()
+        if pkg_name in DISALLOWED_RUNTIME_DEPS:
+            findings.append(
+                SecurityFinding(
+                    location=pyproject_path.name,
+                    rule="disallowed runtime dependency",
+                    excerpt=pkg_name,
+                )
+            )
+        if not _DEP_PIN_RE.match(raw_dep):
+            findings.append(
+                SecurityFinding(
+                    location=pyproject_path.name,
+                    rule="unpinned dependency",
+                    excerpt=raw_dep.strip()[:60],
+                )
+            )
+    return findings
+
+
 def run_security_audit(
     repo_root: Path,
     *,
@@ -294,12 +358,19 @@ def run_security_audit(
         target = scan_path.resolve()
         return scan_directory(target) if target.is_dir() else scan_file(target)
     if staged:
-        return scan_staged(repo_root)
+        findings = scan_staged(repo_root)
+        staged_names = (
+            _run_git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"], repo_root) or ""
+        )
+        if "pyproject.toml" in {line.strip() for line in staged_names.splitlines()}:
+            findings.extend(audit_pyproject_dependencies(repo_root / "pyproject.toml"))
+        return findings
     if history_only:
         return scan_history(repo_root)
 
     findings = scan_directory(repo_root)
     findings.extend(scan_tracked_paths(repo_root))
+    findings.extend(audit_pyproject_dependencies(repo_root / "pyproject.toml"))
     if not files_only:
         findings.extend(scan_history(repo_root))
     return findings
