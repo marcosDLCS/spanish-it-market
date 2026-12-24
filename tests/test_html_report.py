@@ -185,3 +185,22 @@ def test_html_report_humanizes_sepe_monthly_headings_and_avoids_dashed_bars(
     assert not re.search(r"<rect\b[^>]*stroke-dasharray=", html_es)
     assert "TAXONOMY:" not in html_es
     assert "TAXONOMÍA:" not in html_es
+
+
+def test_html_report_updates_document_title_on_language_switch(tmp_path: Path) -> None:
+    curated = _build_curated(tmp_path)
+    from src.curation.curator import CuratedDataset
+
+    assert isinstance(curated, CuratedDataset)
+    html_en = generate_html_report(curated, lang="en")
+    html_es = generate_html_report(curated, lang="es")
+
+    assert (
+        '<title data-i18n="hero_title">Spain&#x27;s IT Labour Market Against Europe</title>'
+        in html_en
+    )
+    assert (
+        '<title data-i18n="hero_title">El mercado laboral TI en España frente a Europa</title>'
+        in html_es
+    )
+    assert "if (dict.hero_title !== undefined) document.title = dict.hero_title;" in html_en

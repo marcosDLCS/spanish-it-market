@@ -682,7 +682,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{escape(ui["hero_title"])}</title>
+  <title data-i18n="hero_title">{escape(ui["hero_title"])}</title>
   <link rel="icon" type="image/svg+xml" href="{SIM_FAVICON_DATA_URI}">
   <style>{SIM_CSS_STYLES}</style>
 </head>

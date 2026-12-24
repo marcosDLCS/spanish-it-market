@@ -27,6 +27,7 @@ SIM_SCRIPT_TEMPLATE: Final[str] = """
     currentLang = I18N[lang] ? lang : 'en';
     document.documentElement.lang = currentLang;
     const dict = I18N[currentLang];
+    if (dict.hero_title !== undefined) document.title = dict.hero_title;
     document.querySelectorAll('[data-i18n]').forEach(el => {
       const key = el.getAttribute('data-i18n');
       if (dict[key] !== undefined) el.textContent = dict[key];
