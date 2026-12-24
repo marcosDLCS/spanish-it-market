@@ -137,14 +137,22 @@ class FetchService:
                         table_id=ine_table_id,
                         window_years=window_years,
                     )
+                    new_entries.append(meta)
+                    items.append(_result_from_pair(meta, indicators))
                 else:
                     meta, indicators = self._ine_api.fetch_table(
                         input_dir,
                         table_id=ine_table_id,
                         window_years=window_years,
                     )
-                new_entries.append(meta)
-                items.append(_result_from_pair(meta, indicators))
+                    new_entries.append(meta)
+                    items.append(_result_from_pair(meta, indicators))
+                    etcl_meta, etcl_indicators = self._ine_api.fetch_labour_cost_table(
+                        input_dir,
+                        window_years=window_years,
+                    )
+                    new_entries.append(etcl_meta)
+                    items.append(_result_from_pair(etcl_meta, etcl_indicators))
 
             if DataSource.SEPE in selected:
                 if sepe_urls:
@@ -191,6 +199,9 @@ class FetchService:
                         input_dir, window_years=window_years
                     ),
                     self._eurostat.fetch_it_sector_employment(input_dir, window_years=window_years),
+                    self._eurostat.fetch_it_sector_labour_cost(
+                        input_dir, window_years=window_years
+                    ),
                 ):
                     new_entries.append(meta)
                     items.append(_result_from_pair(meta, indicators))

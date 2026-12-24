@@ -300,3 +300,45 @@ def test_gender_gap_curation_and_html_section_with_unique_svg_ids(tmp_path: Path
     assert "Las mujeres representaron el 19.8%" in html_es
     grad_ids = re.findall(r'<linearGradient id="([^"]+)"', html_en)
     assert len(grad_ids) == len(set(grad_ids)) and len(grad_ids) >= 2
+
+
+def test_labour_cost_chapter_nace_scope_and_bilingual_caveats(tmp_path: Path) -> None:
+    now = datetime(2026, 12, 23, 18, 0, tzinfo=UTC)
+    input_dir = tmp_path / ".input"
+    manager = ManifestManager(input_dir)
+    m1 = manager.write_snapshot(
+        source=DataSource.EUROSTAT,
+        filename="eurostat_lc_lci_lev.json",
+        raw_bytes=Path("tests/fixtures/eurostat_lc_lci_lev.json").read_bytes(),
+        dataset_id="lc_lci_lev",
+        title="Eurostat Labour Cost",
+        taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
+        official_url="https://ec.europa.eu/eurostat/databrowser/view/lc_lci_lev/default/table",
+        api_url="https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/lc_lci_lev",
+        retrieved_at=now,
+    )
+    m2 = manager.write_snapshot(
+        source=DataSource.INE,
+        filename="ine_table_6036.json",
+        raw_bytes=Path("tests/fixtures/ine_etcl_6036.json").read_bytes(),
+        dataset_id="6036",
+        title="INE ETCL 6036",
+        taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
+        official_url="https://www.ine.es/jaxiT3/Tabla.htm?t=6036",
+        api_url="https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/6036",
+        retrieved_at=now,
+    )
+    manager.save_entries([m1, m2])
+    curated = MarketCurator(window_years=5).curate(input_dir, tmp_path / ".curated")
+    assert curated.sector_labour_cost_spain is not None
+    assert curated.sector_labour_cost_spain.latest_value == 37.5
+    assert curated.sector_ine_etcl_total is not None
+    assert curated.sector_ine_etcl_wage is not None
+
+    html_en = generate_html_report(curated, lang="en")
+    html_es = generate_html_report(curated, lang="es")
+    assert 'id="cost-heading"' in html_en
+    assert "not PPS-adjusted" in html_en
+    assert "sin ajuste PPA" in html_es
+    assert "37.5 €/h" in html_en
+    assert "INE ETCL 6036" in html_en

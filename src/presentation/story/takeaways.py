@@ -204,4 +204,40 @@ def build_editorial_takeaways(curated: CuratedDataset) -> dict[str, dict[str, st
             f"España en {gf_es.end_year}{gap_es}{rank_es}."
         )
 
+    # IT Sector labour costs (it_sector_nace_j62)
+    lc_es = curated.sector_labour_cost_spain
+    lc_eu = curated.sector_labour_cost_eu27
+    lc_rank = curated.sector_labour_cost_ranking
+    if lc_es and lc_es.latest_value is not None and lc_es.end_year is not None:
+        gap_en = ""
+        gap_es = ""
+        if lc_eu and lc_eu.latest_value is not None:
+            diff = lc_es.latest_value - lc_eu.latest_value
+            rel_en = "above" if diff > 0 else ("below" if diff < 0 else "equal to")
+            rel_es = (
+                "por encima de" if diff > 0 else ("por debajo de" if diff < 0 else "en línea con")
+            )
+            gap_en = (
+                f", {abs(diff):.1f} €/h {rel_en} the EU-27 average ({lc_eu.latest_value:.1f} €/h)"
+            )
+            gap_es = f", {abs(diff):.1f} €/h {rel_es} la media UE-27 ({lc_eu.latest_value:.1f} €/h)"
+        rank_en = (
+            f" (#{lc_rank.spain_rank} of {lc_rank.total_countries})"
+            if lc_rank and lc_rank.spain_rank
+            else ""
+        )
+        rank_es = (
+            f" (#{lc_rank.spain_rank} de {lc_rank.total_countries})"
+            if lc_rank and lc_rank.spain_rank
+            else ""
+        )
+        en["cost_takeaway"] = (
+            f"Nominal hourly labour cost in Spain's Section J averaged "
+            f"{lc_es.latest_value:.1f} €/h in {lc_es.end_year}{gap_en}{rank_en}."
+        )
+        es["cost_takeaway"] = (
+            f"El coste laboral nominal por hora en la Sección J española alcanzó "
+            f"{lc_es.latest_value:.1f} €/h en {lc_es.end_year}{gap_es}{rank_es}."
+        )
+
     return {"en": en, "es": es}

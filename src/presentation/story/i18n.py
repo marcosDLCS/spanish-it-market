@@ -40,6 +40,18 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
             "gender_ine_note": "Latest INE EPA 65134 quarterly female share (CNO-11 27+38): {value}% ({period}).",
             "nav_gender": "04B · Gender Gap",
             "details_gender": "View underlying Spain vs. EU-27 female ICT share table",
+            "cost_kicker": "Section 04C · IT Sector Labour Costs",
+            "cost_title": "IT Sector Hourly Labour Costs — Spain vs. EU-27 (Section J)",
+            "cost_badge": "IT Sector Enterprises (NACE J / CNAE-09)",
+            "cost_takeaway": "Nominal hourly total labour cost in Information & Communication enterprises compared against the EU-27 average.",
+            "cost_note": (
+                "Nominal EUR/hour (not PPS-adjusted) covering all staff inside NACE Rev.2 / "
+                "CNAE-09 Section J enterprises (strictly separated from CNO-11 / ISCO-08 "
+                "ICT-occupation counts)."
+            ),
+            "cost_etcl_note": "Latest INE ETCL 6036 quarterly effective hourly cost (Section J, {period}): total {total} €/h · wages {wage} €/h.",
+            "nav_cost": "04C · Labour Costs",
+            "details_cost": "View underlying Spain vs. EU-27 hourly labour cost table",
             "ch1_kicker": "Section 01 · Five-Year Trajectory",
             "ch1_title": "ICT Specialists Across All Industries — Spain vs. EU-27",
             "ch1_badge": "ICT Occupations · All Sectors (ISCO-08)",
@@ -190,6 +202,18 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
             "gender_ine_note": "Última cuota femenina trimestral INE EPA 65134 (CNO-11 27+38): {value}% ({period}).",
             "nav_gender": "04B · Brecha de género",
             "details_gender": "Ver tabla España vs. UE-27 de cuota femenina TIC",
+            "cost_kicker": "Sección 04C · Costes laborales Sector TI",
+            "cost_title": "Coste laboral por hora en el Sector TI — España vs. UE-27 (Sección J)",
+            "cost_badge": "Empresas del Sector TI (NACE J / CNAE-09)",
+            "cost_takeaway": "Coste laboral total nominal por hora en empresas de Información y Comunicaciones frente a la media UE-27.",
+            "cost_note": (
+                "Valores nominales en EUR/hora (sin ajuste PPA) sobre todo el personal de "
+                "empresas de la Sección J NACE Rev.2 / CNAE-09 (estrictamente separados de "
+                "los recuentos ocupacionales CNO-11 / ISCO-08)."
+            ),
+            "cost_etcl_note": "Último coste efectivo trimestral INE ETCL 6036 (Sección J, {period}): total {total} €/h · salarial {wage} €/h.",
+            "nav_cost": "04C · Costes laborales",
+            "details_cost": "Ver tabla España vs. UE-27 de coste laboral por hora",
             "ch1_kicker": "Sección 01 · Evolución en cinco años",
             "ch1_title": "Especialistas TIC en todos los sectores — España vs. UE-27",
             "ch1_badge": "Ocupaciones TIC · Todos los sectores (ISCO-08)",

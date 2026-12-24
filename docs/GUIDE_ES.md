@@ -12,7 +12,7 @@ Guía práctica y en lenguaje claro para instalar **Mercado TI Español (`sim`)*
 
 - **INE** (*Instituto Nacional de Estadística*) — Encuesta de Población Activa (EPA) trimestral, tabla `65134` (ocupaciones TIC CNO-11 `27` y `38` en cualquier sector).
 - **SEPE** (*Servicio Público de Empleo Estatal*) — Libros estadísticos `.xls` de 5 años (paro registrado Hoja `1.3` y contratos acumulados Hoja `2.3A`, CNO-11 `27` y `38` en cualquier sector).
-- **Eurostat** — Especialistas TIC anuales en la UE (`isoc_sks_itspt`), por sexo (`isoc_sks_itsps`) y empleo en la Sección J de NACE Rev.2 (`lfsa_egan2`).
+- **Eurostat** — Especialistas TIC anuales en la UE (`isoc_sks_itspt`), por sexo (`isoc_sks_itsps`), empleo en la Sección J de NACE Rev.2 (`lfsa_egan2`) y coste laboral nominal por hora (`lc_lci_lev`, junto a INE ETCL `6036` bajo `it_sector_nace_j62`).
 
 Cada cifra, punto de gráfico, celda de tabla y conclusión en consola o HTML cumple tres reglas estrictas:
 1. **Cero fabricación o imputación:** Los datos ausentes o secretos permanecen como `null` / `—`.

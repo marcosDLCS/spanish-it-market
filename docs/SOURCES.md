@@ -40,6 +40,7 @@ These series are never merged or summed in `.curated/`, CLI tables, or HTML char
 | **Default API Endpoint** | `https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65134` |
 | **Official Portal URL** | `https://www.ine.es/jaxiT3/Tabla.htm?t=65134` |
 | **Optional Sector Tables** | `65123` (CNAE-2009 Section J / Div. 62) and `79281` (CNAE-2025, from 2026Q1) — `it_sector_nace_j62` (selectable via `--ine-table`) |
+| **Hourly Labour Cost Table** | `6036` (*ETCL — Coste laboral por hora efectiva*, CNAE-09 Section J, EUR/hour) — `it_sector_nace_j62` |
 | **Optional MCP Adapter** | Compatible with [`es-ine/mcp`](https://github.com/es-ine/mcp) — Operation `EPA` (`293`, *Encuesta de Población Activa*), tool `ine_select_multiple_table_data` (`det=2`, `tip="AM"`). |
 | **Filters Applied** | National total (`Ambos sexos`), CNO-11 subgroup `27` (*Profesionales de las tecnologías de la información*) and subgroup `38` (*Técnicos de las tecnologías de la información y las comunicaciones (TIC)*) across **all economic sectors**. Combined `Total TIC (27+38)` is computed strictly on shared non-null quarters. |
 
@@ -79,6 +80,7 @@ These series are never merged or summed in `.curated/`, CLI tables, or HTML char
 | `isoc_sks_itspt` | Employed ICT specialists | `ict_specialists_isco` | `THS`, `PC_EMP` | Annual, ES + `EU27_2020` + 27 EU member states | `https://ec.europa.eu/eurostat/databrowser/view/isoc_sks_itspt/default/table` | `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/isoc_sks_itspt` |
 | `isoc_sks_itsps` | Employed ICT specialists by sex | `ict_specialists_isco` | `PC`, `THS` | Annual, `sex=F`/`M`, ES + `EU27_2020` + 27 EU member states | `https://ec.europa.eu/eurostat/databrowser/view/isoc_sks_itsps/default/table` | `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/isoc_sks_itsps` |
 | `lfsa_egan2` | Employment by NACE Rev.2 activity | `it_sector_nace_j62` | `THS_PER` | Annual, `nace_r2=J`, `sex=T`, `age=Y15-64`, ES + `EU27_2020` + 27 EU member states | `https://ec.europa.eu/eurostat/databrowser/view/lfsa_egan2/default/table` | `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/lfsa_egan2` |
+| `lc_lci_lev` | Hourly labour cost levels (Section J) | `it_sector_nace_j62` | `EUR` | Annual, `nace_r2=J`, `lcstruct=D1_D4_MD5`/`D11`, nominal EUR/h (not PPS-adjusted), ES + `EU27_2020` + 27 EU member states | `https://ec.europa.eu/eurostat/databrowser/view/lc_lci_lev/default/table` | `https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/lc_lci_lev` |
 
 **European Benchmark Set:**
 - **Focus country:** Spain (`ES`)

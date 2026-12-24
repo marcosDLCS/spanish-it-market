@@ -27,19 +27,14 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `FEAT-2` | `P3` | `Features` | New Disruptive Features | Spain vs. EU IT Sector Salaries & Labour Costs (`it_sector_nace_j62`: INE ETCL/EES & Eurostat `lc_lci_lev`) |
+
+_No pending tasks._
 
 ---
 
 ## 🚀 Features
 
-### `FEAT-2` (`P3`) — Spain vs. EU IT Sector Salaries & Labour Costs (`it_sector_nace_j62`: INE ETCL/EES & Eurostat `lc_lci_lev`)
-- **Goal:** Introduce official IT-sector wage and hourly labour-cost comparisons between Spain and European peers under NACE Rev.2 / CNAE Section J, strictly separated from occupation-based ISCO counts.
-- **Target Components:** `src/domain/sources.py`, `src/ingestion/ine_api.py`, `src/ingestion/eurostat.py`, `src/curation/curator.py`, `src/curation/metrics.py`, `src/presentation/views/report_view.py`, `src/presentation/story/`, `docs/SOURCES.md`, `docs/GUIDE_EN.md`, `docs/GUIDE_ES.md`, and `tests/`.
-- **Acceptance Criteria:**
-  1. Catalog and ingest official Eurostat `lc_lci_lev` (NACE Rev.2 Section J hourly labour cost levels, EUR/hour, Spain + `EU27_2020` + curated peers + EU-27 ranking) and official INE ETCL/EES Section J series via Tempus3 HTTPS API, strictly tagged `it_sector_nace_j62` with full manifest provenance.
-  2. Curate 5-year evolution, YoY `%` (final periods only), CAGR, Spain vs. EU-27 gap, and EU-27 rank with explicit caveats on nominal EUR vs. PPS and Section J scope (never merged with `ict_specialists_isco`).
-  3. Render 80-column CLI summary rows and a bilingual HTML chapter with native inline SVG chart, offline fixtures/tests, EN/ES parity, and updated `docs/SOURCES.md` + `docs/GUIDE_EN.md` + `docs/GUIDE_ES.md`.
+_No pending tasks._
 
 ---
 

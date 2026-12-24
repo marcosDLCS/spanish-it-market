@@ -18,6 +18,7 @@ from src.presentation.story.sections import (
     render_cno_breakdown_details,
     render_cno_glossary_html,
     render_gender_section_html,
+    render_labour_cost_section_html,
     render_sepe_annual_block,
     render_sepe_monthly_block,
     status_pill_html,
@@ -70,7 +71,20 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
     euro_ict_meta = _find_entry(curated, DataSource.EUROSTAT, "isoc_sks_itspt")
     euro_sex_meta = _find_entry(curated, DataSource.EUROSTAT, "isoc_sks_itsps")
     euro_sec_meta = _find_entry(curated, DataSource.EUROSTAT, "lfsa_egan2")
-    ine_meta = _find_entry(curated, DataSource.INE, "65134") or _find_entry(curated, DataSource.INE)
+    euro_lc_meta = _find_entry(curated, DataSource.EUROSTAT, "lc_lci_lev")
+    ine_meta = _find_entry(curated, DataSource.INE, "65134") or _find_entry(
+        curated, DataSource.INE, "65123"
+    )
+    ine_etcl_meta = _find_entry(curated, DataSource.INE, "6036")
+    if ine_meta is None:
+        ine_meta = next(
+            (
+                e
+                for e in curated.manifest.entries
+                if e.source is DataSource.INE and e.dataset_id != "6036"
+            ),
+            None,
+        )
     sepe_entries = [e for e in curated.manifest.entries if e.source is DataSource.SEPE]
 
     es_kpi_val = _fmt(ict_es.latest_value, 1, "%") if ict_es else "—"
@@ -329,6 +343,19 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
         if gender_section_html
         else ""
     )
+    cost_section_html = render_labour_cost_section_html(
+        curated,
+        ui=ui,
+        lang=active_lang,
+        euro_lc_meta=euro_lc_meta,
+        ine_etcl_meta=ine_etcl_meta,
+    )
+    cost_nav_html = (
+        f'<a class="nav-pill" href="#cost-heading" data-i18n="nav_cost">'
+        f"{escape(ui['nav_cost'])}</a>"
+        if cost_section_html
+        else ""
+    )
 
     script_js = render_story_script(catalog, active_lang)
     edition_date = curated.manifest.generated_at.strftime("%Y-%m-%d UTC")
@@ -374,6 +401,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
       <a class="nav-pill" href="#ch3-heading" data-i18n="{nav_ch3_key}">{escape(ui[nav_ch3_key])}</a>
       <a class="nav-pill" href="#ch4-heading" data-i18n="{nav_ch4_key}">{escape(ui[nav_ch4_key])}</a>
       {gender_nav_html}
+      {cost_nav_html}
       <a class="nav-pill" href="#ch5-heading" data-i18n="nav_ch5">{escape(ui["nav_ch5"])}</a>
     </nav>
 
@@ -487,6 +515,8 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
     </section>
 
     {gender_section_html}
+
+    {cost_section_html}
 
     <section class="chapter" aria-labelledby="ch5-heading">
       <div class="chapter-header">

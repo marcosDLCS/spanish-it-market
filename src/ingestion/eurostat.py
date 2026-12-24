@@ -31,6 +31,7 @@ EUROSTAT_PORTAL_TEMPLATE: Final[str] = (
 EUROSTAT_ICT_DATASET: Final[str] = "isoc_sks_itspt"
 EUROSTAT_ICT_SEX_DATASET: Final[str] = "isoc_sks_itsps"
 EUROSTAT_SECTOR_DATASET: Final[str] = "lfsa_egan2"
+EUROSTAT_LABOUR_COST_DATASET: Final[str] = "lc_lci_lev"
 
 
 def _benchmark_geos() -> tuple[str, ...]:
@@ -374,4 +375,34 @@ class EurostatClient:
                 "THS_PER": "Employed persons in NACE Rev.2 Section J (thousands)",
             },
             window_years=window_years,
+        )
+
+    def fetch_it_sector_labour_cost(
+        self,
+        input_dir: Path,
+        window_years: int = 5,
+    ) -> tuple[SourceMetadata, list[MarketIndicator]]:
+        """Fetch annual NACE Rev.2 Section J hourly labour costs (`lc_lci_lev`, EUR/h)."""
+        params: list[tuple[str, str | int]] = [
+            ("format", "JSON"),
+            ("lang", "EN"),
+            ("nace_r2", "J"),
+            ("lcstruct", "D1_D4_MD5"),
+            ("lcstruct", "D11"),
+            ("unit", "EUR"),
+        ]
+        for geo in _benchmark_geos():
+            params.append(("geo", geo))
+        return self._fetch_dataset(
+            input_dir,
+            dataset_code=EUROSTAT_LABOUR_COST_DATASET,
+            title="Eurostat — Hourly labour cost levels (NACE Rev.2 Section J, EUR/h)",
+            taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
+            params=params,
+            unit_labels={
+                "D1_D4_MD5:EUR": "Total hourly labour cost — Section J (EUR/h)",
+                "D11:EUR": "Hourly wages & salaries — Section J (EUR/h)",
+            },
+            window_years=window_years,
+            extra_group_dim="lcstruct",
         )

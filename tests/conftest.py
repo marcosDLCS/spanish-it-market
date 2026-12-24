@@ -43,6 +43,10 @@ def official_mock_transport() -> httpx.MockTransport:
                 return httpx.Response(
                     200, content=(FIXTURES_DIR / "ine_epa_65134.json").read_bytes()
                 )
+            if path.endswith("/6036"):
+                return httpx.Response(
+                    200, content=(FIXTURES_DIR / "ine_etcl_6036.json").read_bytes()
+                )
             return httpx.Response(200, content=(FIXTURES_DIR / "ine_epa_79281.json").read_bytes())
         if host == "ec.europa.eu" and "isoc_sks_itspt" in path:
             return httpx.Response(
@@ -55,6 +59,10 @@ def official_mock_transport() -> httpx.MockTransport:
         if host == "ec.europa.eu" and "lfsa_egan2" in path:
             return httpx.Response(
                 200, content=(FIXTURES_DIR / "eurostat_lfsa_egan2.json").read_bytes()
+            )
+        if host == "ec.europa.eu" and "lc_lci_lev" in path:
+            return httpx.Response(
+                200, content=(FIXTURES_DIR / "eurostat_lc_lci_lev.json").read_bytes()
             )
         if host == "sede.sepe.gob.es" and path.endswith("sepe_paro_cno11_it.csv"):
             return httpx.Response(

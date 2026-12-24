@@ -23,6 +23,7 @@ from src.ingestion.manifest import ManifestManager
 INE_API_BASE: Final[str] = "https://servicios.ine.es/wstempus/js/ES"
 INE_EPA_OCCUPATION_TABLE_ID: Final[str] = "65134"
 INE_EPA_BRANCH_TABLE_ID: Final[str] = "65123"
+INE_ETCL_LABOUR_COST_TABLE_ID: Final[str] = "6036"
 INE_PORTAL_URL_TEMPLATE: Final[str] = "https://www.ine.es/jaxiT3/Tabla.htm?t={table_id}"
 
 _QUARTER_BY_FK_PERIODO: Final[dict[int, int]] = {19: 1, 20: 2, 21: 3, 22: 4}
@@ -51,6 +52,10 @@ _EXCLUDE_BRANCH_PATTERN = re.compile(
 )
 _SPECIFIC_SEX_PATTERN = re.compile(r"\b(hombres|mujeres)\b", re.IGNORECASE)
 _PERCENT_PATTERN = re.compile(r"porcentaje|%", re.IGNORECASE)
+_VARIATION_PATTERN = re.compile(r"variaci[oó]n|\btasa\b|/[íi]ndice|\bindice\b", re.IGNORECASE)
+_COST_TOTAL_PATTERN = re.compile(r"coste\s+laboral", re.IGNORECASE)
+_COST_WAGE_PATTERN = re.compile(r"coste\s+salarial", re.IGNORECASE)
+_COST_OTHER_PATTERN = re.compile(r"otros\s+costes|cotizaciones", re.IGNORECASE)
 _PROVISIONAL_PATTERN = re.compile(r"\bprovisional\b|\bavance\b|\(p\)", re.IGNORECASE)
 
 
@@ -432,6 +437,111 @@ def _synthesize_ict_totals(
     return combined
 
 
+def parse_ine_etcl_payload(
+    raw_bytes: bytes,
+    metadata: SourceMetadata,
+    window_years: int = 5,
+) -> list[MarketIndicator]:
+    """Parse INE ETCL table 6036 (Section J effective hourly labour & wage cost, EUR/h)."""
+    try:
+        decoded: object = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise IngestionError(
+            f"Invalid INE ETCL JSON payload for table '{metadata.dataset_id}': {exc}"
+        ) from exc
+
+    if isinstance(decoded, dict) and "status" in decoded and "Data" not in decoded:
+        raise IngestionError(
+            f"INE API returned error status for table '{metadata.dataset_id}': {decoded['status']}"
+        )
+    if not isinstance(decoded, list):
+        raise IngestionError(
+            f"Expected list of series from INE ETCL table '{metadata.dataset_id}'."
+        )
+
+    matched: list[tuple[str, str, list[tuple[int, int, float | None, PeriodStatus]]]] = []
+    max_year = 0
+
+    for series_obj in decoded:
+        if not isinstance(series_obj, dict):
+            continue
+        name = str(series_obj.get("Nombre", "")).strip()
+        if not name or not _SECTION_J_PATTERN.search(name):
+            continue
+        if _PERCENT_PATTERN.search(name) or _VARIATION_PATTERN.search(name):
+            continue
+        if _COST_OTHER_PATTERN.search(name):
+            continue
+        if _COST_WAGE_PATTERN.search(name):
+            cost_tag = "wage"
+        elif _COST_TOTAL_PATTERN.search(name):
+            cost_tag = "total"
+        else:
+            continue
+
+        data_rows = series_obj.get("Data")
+        if not isinstance(data_rows, list):
+            continue
+        obs_list: list[tuple[int, int, float | None, PeriodStatus]] = []
+        for obs in data_rows:
+            if not isinstance(obs, dict):
+                continue
+            year_raw = obs.get("Anyo")
+            if not isinstance(year_raw, int) or isinstance(year_raw, bool):
+                continue
+            quarter = _extract_quarter(obs)
+            if quarter is None:
+                continue
+            secret = bool(obs.get("Secreto", False))
+            value = None if secret else _coerce_float(obs.get("Valor"))
+            status = _detect_status(obs)
+            obs_list.append((year_raw, quarter, value, status))
+            max_year = max(max_year, year_raw)
+        if obs_list:
+            matched.append((cost_tag, name, obs_list))
+
+    if not matched or max_year == 0:
+        return []
+    min_year = max_year - max(window_years, 1) + 1
+    seen_tags: set[str] = set()
+    indicators: list[MarketIndicator] = []
+    for cost_tag, name, obs_list in matched:
+        if cost_tag in seen_tags:
+            continue
+        seen_tags.add(cost_tag)
+        filtered = sorted(
+            (row for row in obs_list if row[0] >= min_year),
+            key=lambda row: (row[0], row[1]),
+        )
+        points = tuple(
+            TimeSeriesPoint(
+                period=f"{year}Q{quarter}",
+                year=year,
+                subperiod=quarter,
+                frequency=PeriodFrequency.QUARTERLY,
+                geo=SPAIN_GEO_CODE,
+                value=value,
+                unit="EUR_HR",
+                status=status,
+                taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
+            )
+            for year, quarter, value, status in filtered
+        )
+        if points:
+            indicators.append(
+                MarketIndicator(
+                    indicator_id=f"ine_{metadata.dataset_id}_secj_{cost_tag}_eur_hr",
+                    label=name,
+                    taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
+                    frequency=PeriodFrequency.QUARTERLY,
+                    unit="EUR_HR",
+                    points=points,
+                    source=metadata,
+                )
+            )
+    return indicators
+
+
 def resolve_ine_taxonomy(table_id: str, taxonomy: TaxonomyScope | None = None) -> TaxonomyScope:
     """Resolve taxonomy scope from explicit override or official INE EPA table ID."""
     if taxonomy is not None:
@@ -484,4 +594,32 @@ class IneApiClient:
             transport="http",
         )
         indicators = parse_ine_epa_payload(payload.content, metadata, window_years=window_years)
+        return metadata, indicators
+
+    def fetch_labour_cost_table(
+        self,
+        input_dir: Path,
+        table_id: str = INE_ETCL_LABOUR_COST_TABLE_ID,
+        window_years: int = 5,
+    ) -> tuple[SourceMetadata, list[MarketIndicator]]:
+        """Download INE ETCL hourly labour cost JSON (table 6036) for CNAE-09 Section J."""
+        api_url = f"{INE_API_BASE}/DATOS_TABLA/{table_id}"
+        official_url = INE_PORTAL_URL_TEMPLATE.format(table_id=table_id)
+        params: list[tuple[str, str | int]] = [("nult", max(window_years, 1) * 4 + 4)]
+        payload = self._http.get(api_url, params=params)
+        manifest = ManifestManager(input_dir)
+        metadata = manifest.write_snapshot(
+            source=DataSource.INE,
+            filename=f"ine_table_{table_id}.json",
+            raw_bytes=payload.content,
+            dataset_id=table_id,
+            title=f"INE ETCL table {table_id} (CNAE-09 Section J hourly labour cost)",
+            taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
+            official_url=official_url,
+            api_url=payload.url,
+            retrieved_at=payload.retrieved_at,
+            http_status=payload.status_code,
+            transport="http",
+        )
+        indicators = parse_ine_etcl_payload(payload.content, metadata, window_years=window_years)
         return metadata, indicators

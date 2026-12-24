@@ -15,10 +15,15 @@ from src.domain.sources import DataSource, PeriodStatus
 from src.ingestion.eurostat import (
     EUROSTAT_ICT_DATASET,
     EUROSTAT_ICT_SEX_DATASET,
+    EUROSTAT_LABOUR_COST_DATASET,
     _build_indicators_from_rows,
     decode_jsonstat_cube,
 )
-from src.ingestion.ine_api import parse_ine_epa_payload
+from src.ingestion.ine_api import (
+    INE_ETCL_LABOUR_COST_TABLE_ID,
+    parse_ine_epa_payload,
+    parse_ine_etcl_payload,
+)
 from src.ingestion.ine_mcp import _extract_table_series_and_url
 from src.ingestion.manifest import ManifestManager, compute_sha256
 from src.ingestion.sepe import _build_monthly_indicators, parse_sepe_occupation_xls
@@ -91,6 +96,8 @@ def parse_snapshot_indicators(
             series_list, _ = _extract_table_series_and_url(decoded_mcp, entry.dataset_id)
             normalized = json.dumps(series_list, ensure_ascii=False).encode("utf-8")
             return parse_ine_epa_payload(normalized, entry, window_years=window_years)
+        if entry.dataset_id == INE_ETCL_LABOUR_COST_TABLE_ID:
+            return parse_ine_etcl_payload(raw_bytes, entry, window_years=window_years)
         return parse_ine_epa_payload(raw_bytes, entry, window_years=window_years)
 
     if entry.source is DataSource.EUROSTAT:
@@ -112,6 +119,12 @@ def parse_snapshot_indicators(
                 "M:THS": "Male employed ICT specialists (thousands)",
             }
             extra_group_dim = "sex"
+        elif entry.dataset_id == EUROSTAT_LABOUR_COST_DATASET:
+            labels = {
+                "D1_D4_MD5:EUR": "Total hourly labour cost — Section J (EUR/h)",
+                "D11:EUR": "Hourly wages & salaries — Section J (EUR/h)",
+            }
+            extra_group_dim = "lcstruct"
         else:
             labels = {"THS_PER": "Employed persons in NACE Rev.2 Section J (thousands)"}
         return _build_indicators_from_rows(

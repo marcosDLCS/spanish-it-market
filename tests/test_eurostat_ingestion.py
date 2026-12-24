@@ -112,3 +112,26 @@ def test_eurostat_client_fetches_ict_specialists_by_sex(tmp_path: Path) -> None:
     es_2025 = next(p for p in fem.points if p.geo == "ES" and p.year == 2025)
     assert es_2025.value == 19.8
     assert es_2025.status is PeriodStatus.PROVISIONAL
+
+
+def test_eurostat_client_fetches_it_sector_labour_cost(tmp_path: Path) -> None:
+    fixture = Path("tests/fixtures/eurostat_lc_lci_lev.json").read_bytes()
+    captured: list[httpx.URL] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request.url)
+        return httpx.Response(200, content=fixture)
+
+    client = EurostatClient(http_client=OfficialHttpClient(transport=httpx.MockTransport(handler)))
+    meta, indicators = client.fetch_it_sector_labour_cost(tmp_path, window_years=5)
+
+    assert meta.dataset_id == "lc_lci_lev"
+    assert meta.taxonomy is TaxonomyScope.IT_SECTOR_NACE_J62
+    assert captured[0].params.get("nace_r2") == "J"
+    assert set(captured[0].params.get_list("lcstruct")) == {"D1_D4_MD5", "D11"}
+    ids = {i.indicator_id for i in indicators}
+    assert ids == {"eurostat_lc_lci_lev_d1_d4_md5_eur", "eurostat_lc_lci_lev_d11_eur"}
+    total = next(i for i in indicators if i.indicator_id == "eurostat_lc_lci_lev_d1_d4_md5_eur")
+    es_2025 = next(p for p in total.points if p.geo == "ES" and p.year == 2025)
+    assert es_2025.value == 37.5
+    assert es_2025.status is PeriodStatus.PROVISIONAL

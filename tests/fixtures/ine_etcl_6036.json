@@ -1,0 +1,35 @@
+[
+  {
+    "COD": "ETCLJ1",
+    "Nombre": "J Información y comunicaciones. Coste laboral por hora efectiva.",
+    "Data": [
+      {"Anyo": 2024, "FK_Periodo": 19, "Valor": 34.1, "FK_TipoDato": 1},
+      {"Anyo": 2024, "FK_Periodo": 20, "Valor": 35.4, "FK_TipoDato": 1},
+      {"Anyo": 2025, "FK_Periodo": 19, "Valor": 36.2, "FK_TipoDato": 2},
+      {"Anyo": 2025, "FK_Periodo": 20, "Valor": null, "Secreto": true}
+    ]
+  },
+  {
+    "COD": "ETCLJ2",
+    "Nombre": "J Información y comunicaciones. Coste salarial por hora efectiva.",
+    "Data": [
+      {"Anyo": 2024, "FK_Periodo": 19, "Valor": 25.6, "FK_TipoDato": 1},
+      {"Anyo": 2024, "FK_Periodo": 20, "Valor": 26.9, "FK_TipoDato": 1},
+      {"Anyo": 2025, "FK_Periodo": 19, "Valor": 27.4, "FK_TipoDato": 2}
+    ]
+  },
+  {
+    "COD": "ETCLJ3",
+    "Nombre": "J Información y comunicaciones. Otros costes por hora efectiva.",
+    "Data": [
+      {"Anyo": 2025, "FK_Periodo": 19, "Valor": 8.8, "FK_TipoDato": 2}
+    ]
+  },
+  {
+    "COD": "ETCLJ4",
+    "Nombre": "J Información y comunicaciones. Coste laboral por hora efectiva. Tasa de variación interanual.",
+    "Data": [
+      {"Anyo": 2025, "FK_Periodo": 19, "Valor": 6.1, "FK_TipoDato": 2}
+    ]
+  }
+]

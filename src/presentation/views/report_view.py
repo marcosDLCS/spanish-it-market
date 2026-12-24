@@ -126,6 +126,16 @@ def render_console_report(curated: CuratedDataset, *, lang: str = "en") -> None:
             f"{t('report.kpi_women_ict', lang)}: [primary]{fs_txt}[/primary] "
             f"({fgap} EU-27, {frank})"
         )
+    if curated.sector_labour_cost_spain is not None:
+        lc = curated.sector_labour_cost_spain
+        lr = curated.sector_labour_cost_ranking
+        lc_txt = _mark_status(_fmt_num(lc.latest_value, 1, " €/h"), lc.latest_status, lang)
+        lgap = _fmt_signed(lr.spain_minus_eu27, 1, " €/h") if lr else "—"
+        lrank = f"#{lr.spain_rank}/{lr.total_countries}" if lr and lr.spain_rank else "—"
+        kpi_lines.append(
+            f"{t('report.kpi_sector_cost', lang)}: [primary]{lc_txt}[/primary] "
+            f"({lgap} EU-27, {lrank})"
+        )
     if curated.sepe_cno_unemployment is not None:
         kpi_lines.append(
             _format_sepe_kpi_line(

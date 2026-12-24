@@ -178,6 +178,19 @@ OFFICIAL_DATASETS: Final[dict[str, DatasetDescriptor]] = {
             "2026Q1 (telecommunications, programming, consultancy, and IT infrastructure)."
         ),
     ),
+    "ine_etcl_6036": DatasetDescriptor(
+        source=DataSource.INE,
+        dataset_id="6036",
+        title="INE ETCL — Effective hourly labour & wage cost (CNAE-09 Section J)",
+        taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
+        frequency=PeriodFrequency.QUARTERLY,
+        official_url="https://www.ine.es/jaxiT3/Tabla.htm?t=6036",
+        api_url="https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/6036",
+        description=(
+            "Quarterly Labour Cost Survey (ETCL) effective hourly total labour cost and hourly "
+            "wage cost in EUR/hour for Information & Communication enterprises (CNAE-09 Section J)."
+        ),
+    ),
     "sepe_paro_cno11": DatasetDescriptor(
         source=DataSource.SEPE,
         dataset_id="paro_cno11_it",
@@ -242,6 +255,19 @@ OFFICIAL_DATASETS: Final[dict[str, DatasetDescriptor]] = {
         description=(
             "Annual EU-LFS employment in Information and Communication (NACE Rev.2 Section J) "
             "for Spain, EU-27 aggregate, curated peers, and all 27 EU member states."
+        ),
+    ),
+    "eurostat_lc_lci_lev": DatasetDescriptor(
+        source=DataSource.EUROSTAT,
+        dataset_id="lc_lci_lev",
+        title="Eurostat — Hourly labour cost levels (NACE Rev.2 Section J, EUR/h)",
+        taxonomy=TaxonomyScope.IT_SECTOR_NACE_J62,
+        frequency=PeriodFrequency.ANNUAL,
+        official_url="https://ec.europa.eu/eurostat/databrowser/view/lc_lci_lev/default/table",
+        api_url="https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/lc_lci_lev",
+        description=(
+            "Annual nominal hourly total labour cost (D1_D4_MD5) and wages & salaries (D11) in "
+            "EUR/hour for Information and Communication enterprises (NACE Rev.2 Section J)."
         ),
     ),
 }

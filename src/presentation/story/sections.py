@@ -305,3 +305,97 @@ def render_gender_section_html(
         f'<p class="chart-note" data-i18n="gender_note">{escape(ui["gender_note"])}</p>'
         f"{ine_note}{details_html}{prov_html}</section>"
     )
+
+
+def render_labour_cost_section_html(
+    curated: CuratedDataset,
+    *,
+    ui: dict[str, str],
+    lang: str,
+    euro_lc_meta: SourceMetadata | None,
+    ine_etcl_meta: SourceMetadata | None,
+) -> str:
+    """Render IT-sector hourly labour cost chapter strictly under it_sector_nace_j62."""
+    lc_es = curated.sector_labour_cost_spain
+    lc_eu = curated.sector_labour_cost_eu27
+    etcl_total = curated.sector_ine_etcl_total
+    etcl_wage = curated.sector_ine_etcl_wage
+    if not ((lc_es and lc_es.points) or (etcl_total and etcl_total.latest_value is not None)):
+        return ""
+
+    svg = (
+        render_spain_vs_eu27_line_svg(
+            lc_es.points,
+            lc_eu.points if lc_eu else (),
+            title=ui["cost_title"],
+            desc=ui["cost_note"],
+            unit_suffix="€",
+        )
+        if lc_es and lc_es.points
+        else ""
+    )
+    details_html = ""
+    if lc_es and lc_es.points:
+        es_by_p = {p.period: p for p in lc_es.points}
+        eu_by_p = {p.period: p for p in (lc_eu.points if lc_eu else ())}
+        rows = ""
+        for period in sorted(set(es_by_p) | set(eu_by_p)):
+            pe = es_by_p.get(period)
+            pu = eu_by_p.get(period)
+            me, _ = format_period_status_marker(pe.status if pe else None, lang=lang)
+            mu, _ = format_period_status_marker(pu.status if pu else None, lang=lang)
+            rows += (
+                f'<tr><td class="mono">{escape(period)}</td>'
+                f'<td class="num">{escape((format_number(pe.value, 1, " €/h") + me) if pe else "—")}</td>'
+                f'<td class="num">{escape((format_number(pu.value, 1, " €/h") + mu) if pu else "—")}</td>'
+                f"<td>{status_pill_html(pe.status if pe else (pu.status if pu else None), lang=lang)}</td></tr>"
+            )
+        details_html = (
+            f'<details class="data-details">'
+            f'<summary data-i18n="details_cost">{escape(ui["details_cost"])}</summary>'
+            f'<div class="table-wrap"><table class="data-table"><thead><tr>'
+            f'<th data-i18n="col_period">{escape(ui["col_period"])}</th>'
+            f'<th class="num" data-i18n="col_es_val">{escape(ui["col_es_val"])}</th>'
+            f'<th class="num" data-i18n="col_eu_val">{escape(ui["col_eu_val"])}</th>'
+            f'<th data-i18n="col_status">{escape(ui["col_status"])}</th>'
+            f"</tr></thead><tbody>{rows}</tbody></table></div></details>"
+        )
+
+    etcl_note = ""
+    if etcl_total and etcl_total.latest_value is not None and etcl_total.latest_period:
+        wage_txt = format_number(etcl_wage.latest_value, 2) if etcl_wage else "—"
+        txt = ui["cost_etcl_note"].format(
+            period=etcl_total.latest_period,
+            total=format_number(etcl_total.latest_value, 2),
+            wage=wage_txt,
+        )
+        etcl_note = f'<p class="chart-note">{escape(txt)}</p>'
+
+    chart_block = f'<div class="chart-wrap">{svg}</div>' if svg else ""
+    legend_block = (
+        '<div class="legend">'
+        f'<span><i class="legend-swatch" style="background:var(--accent-es)"></i>'
+        f'<span data-i18n="legend_es">{escape(ui["legend_es"])}</span></span>'
+        f'<span><i class="legend-swatch" style="background:var(--accent-eu)"></i>'
+        f'<span data-i18n="legend_eu">{escape(ui["legend_eu"])}</span></span>'
+        f'<span><i class="legend-swatch legend-hollow"></i>'
+        f'<span data-i18n="legend_prov">{escape(ui["legend_prov"])}</span></span>'
+        "</div>"
+        if svg
+        else ""
+    )
+    prov_html = format_provenance_html(euro_lc_meta, lang=lang) + format_provenance_html(
+        ine_etcl_meta, lang=lang
+    )
+    return (
+        '<section class="chapter" aria-labelledby="cost-heading">'
+        '<div class="chapter-header"><div class="chapter-title-wrap">'
+        f'<div class="chapter-kicker" data-i18n="cost_kicker">{escape(ui["cost_kicker"])}</div>'
+        f'<h2 id="cost-heading" data-i18n="cost_title">{escape(ui["cost_title"])}</h2>'
+        '</div><span class="badge badge-nace" data-i18n="cost_badge">'
+        f"{escape(ui['cost_badge'])}</span></div>"
+        f'<p class="takeaway" data-i18n="cost_takeaway">{escape(ui["cost_takeaway"])}</p>'
+        f"{chart_block}{legend_block}"
+        f'<p class="chart-note" data-i18n="cost_note">{escape(ui["cost_note"])}</p>'
+        f"{etcl_note}{details_html}{prov_html}</section>"
+    )

@@ -255,6 +255,30 @@ def test_ine_65134_synthesizes_gender_share_strictly_on_shared_quarters(tmp_path
     assert share_ind.points[0].status is PeriodStatus.PROVISIONAL
 
 
+def test_ine_etcl_6036_parses_section_j_hourly_costs(tmp_path: Path) -> None:
+    fixture = Path("tests/fixtures/ine_etcl_6036.json").read_bytes()
+    client = IneApiClient(
+        http_client=OfficialHttpClient(
+            transport=httpx.MockTransport(lambda req: httpx.Response(200, content=fixture))
+        )
+    )
+    meta, indicators = client.fetch_labour_cost_table(tmp_path, window_years=5)
+    assert meta.dataset_id == "6036"
+    assert meta.taxonomy is TaxonomyScope.IT_SECTOR_NACE_J62
+
+    by_id = {i.indicator_id: i for i in indicators}
+    assert set(by_id) == {"ine_6036_secj_total_eur_hr", "ine_6036_secj_wage_eur_hr"}
+    total = by_id["ine_6036_secj_total_eur_hr"]
+    assert [(p.period, p.value, p.status) for p in total.points] == [
+        ("2024Q1", 34.1, PeriodStatus.FINAL),
+        ("2024Q2", 35.4, PeriodStatus.FINAL),
+        ("2025Q1", 36.2, PeriodStatus.PROVISIONAL),
+        ("2025Q2", None, PeriodStatus.FINAL),  # Secreto preserved as None
+    ]
+    wage = by_id["ine_6036_secj_wage_eur_hr"]
+    assert wage.points[-1].value == 27.4
+
+
 @pytest.mark.parametrize(
     "bad_cmd",
     [

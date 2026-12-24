@@ -60,8 +60,8 @@ def test_fetch_service_runs_all_sources_and_writes_manifest(tmp_path: Path) -> N
 
     assert summary.manifest_path == tmp_path / "manifest.json"
     assert summary.manifest is not None
-    # INE + 3 Eurostat datasets persisted; SEPE skipped (no URL/local file).
-    assert len(summary.manifest.entries) == 4
+    # 2 INE (EPA + ETCL 6036) + 4 Eurostat datasets persisted; SEPE skipped.
+    assert len(summary.manifest.entries) == 6
     statuses = {item.source: item.status for item in summary.items}
     assert statuses[DataSource.INE] == "OK"
     assert statuses[DataSource.EUROSTAT] == "OK"
@@ -186,7 +186,7 @@ def test_selective_fetch_preserves_unaffected_sources_and_manifest(tmp_path: Pat
     service = _make_service(OfficialHttpClient(transport=httpx.MockTransport(handler)))
     initial = service.fetch(tmp_path, sources=[DataSource.EUROSTAT])
     assert initial.manifest is not None
-    assert len(initial.manifest.entries) == 3
+    assert len(initial.manifest.entries) == 4
     eurostat_file = tmp_path / "eurostat" / "eurostat_isoc_sks_itspt.json"
     assert eurostat_file.is_file()
 
@@ -240,7 +240,7 @@ def test_fresh_fetch_wipes_unaffected_sources(tmp_path: Path) -> None:
     summary = service.fetch(tmp_path, sources=[DataSource.INE], fresh=True)
     assert not other_file.exists()
     assert summary.manifest is not None
-    assert len(summary.manifest.entries) == 1
+    assert len(summary.manifest.entries) == 2
 
 
 def test_cli_fetch_validates_ine_table_option(

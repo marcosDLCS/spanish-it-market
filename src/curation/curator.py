@@ -61,6 +61,12 @@ class CuratedDataset:
     ict_female_share_eu27: AnnualSeriesSummary | None = None
     ict_female_share_ranking: Eu27RankingResult | None = None
     ine_ict_female_share_quarterly: QuarterlyEvolutionSummary | None = None
+    sector_labour_cost_spain: AnnualSeriesSummary | None = None
+    sector_labour_cost_eu27: AnnualSeriesSummary | None = None
+    sector_labour_cost_ranking: Eu27RankingResult | None = None
+    sector_wage_spain: AnnualSeriesSummary | None = None
+    sector_ine_etcl_total: QuarterlyEvolutionSummary | None = None
+    sector_ine_etcl_wage: QuarterlyEvolutionSummary | None = None
 
     def to_dict(self) -> dict[str, object]:
         """Serialize curated summary metrics with full provenance metadata."""
@@ -111,6 +117,12 @@ class CuratedDataset:
                 "ine_epa_quarterly": (
                     self.sector_ine_quarterly.to_dict() if self.sector_ine_quarterly else None
                 ),
+                "ine_etcl_total_eur_hr": (
+                    self.sector_ine_etcl_total.to_dict() if self.sector_ine_etcl_total else None
+                ),
+                "ine_etcl_wage_eur_hr": (
+                    self.sector_ine_etcl_wage.to_dict() if self.sector_ine_etcl_wage else None
+                ),
                 "eurostat_spain": (
                     self.sector_eurostat_spain.to_dict() if self.sector_eurostat_spain else None
                 ),
@@ -119,6 +131,22 @@ class CuratedDataset:
                 ),
                 "eurostat_ranking": (
                     self.sector_eurostat_ranking.to_dict() if self.sector_eurostat_ranking else None
+                ),
+                "labour_cost_spain": (
+                    self.sector_labour_cost_spain.to_dict()
+                    if self.sector_labour_cost_spain
+                    else None
+                ),
+                "labour_cost_eu27": (
+                    self.sector_labour_cost_eu27.to_dict() if self.sector_labour_cost_eu27 else None
+                ),
+                "labour_cost_ranking": (
+                    self.sector_labour_cost_ranking.to_dict()
+                    if self.sector_labour_cost_ranking
+                    else None
+                ),
+                "wage_spain": (
+                    self.sector_wage_spain.to_dict() if self.sector_wage_spain else None
                 ),
                 "sepe_cnae_monthly": [s.to_dict() for s in self.sepe_cnae_summaries],
             },
@@ -339,26 +367,58 @@ class MarketCurator:
             ),
             None,
         )
-        sector_ine_ind = (
-            next(
-                (
-                    ind
-                    for ind in sector_tuple
-                    if ind.source.source is DataSource.INE
-                    and ind.unit == "THS_PER"
-                    and "_secj_" in ind.indicator_id
-                ),
-                None,
-            )
-            or next(
-                (
-                    ind
-                    for ind in sector_tuple
-                    if ind.source.source is DataSource.INE and ind.unit == "THS_PER"
-                ),
-                None,
-            )
-            or next((ind for ind in sector_tuple if ind.source.source is DataSource.INE), None)
+        sector_ine_ind = next(
+            (
+                ind
+                for ind in sector_tuple
+                if ind.source.source is DataSource.INE
+                and ind.unit == "THS_PER"
+                and "_secj_" in ind.indicator_id
+            ),
+            None,
+        ) or next(
+            (
+                ind
+                for ind in sector_tuple
+                if ind.source.source is DataSource.INE and ind.unit == "THS_PER"
+            ),
+            None,
+        )
+        sector_lc_total_ind = next(
+            (
+                ind
+                for ind in sector_tuple
+                if ind.source.source is DataSource.EUROSTAT
+                and ind.indicator_id == "eurostat_lc_lci_lev_d1_d4_md5_eur"
+            ),
+            None,
+        )
+        sector_lc_wage_ind = next(
+            (
+                ind
+                for ind in sector_tuple
+                if ind.source.source is DataSource.EUROSTAT
+                and ind.indicator_id == "eurostat_lc_lci_lev_d11_eur"
+            ),
+            None,
+        )
+        sector_etcl_total_ind = next(
+            (
+                ind
+                for ind in sector_tuple
+                if ind.source.source is DataSource.INE
+                and ind.indicator_id.endswith("_secj_total_eur_hr")
+            ),
+            None,
+        )
+        sector_etcl_wage_ind = next(
+            (
+                ind
+                for ind in sector_tuple
+                if ind.source.source is DataSource.INE
+                and ind.indicator_id.endswith("_secj_wage_eur_hr")
+            ),
+            None,
         )
 
         ict_ine_total_ind = next(
@@ -499,6 +559,34 @@ class MarketCurator:
             ine_ict_female_share_quarterly=(
                 compute_quarterly_evolution(ict_ine_female_share_ind.points)
                 if ict_ine_female_share_ind
+                else None
+            ),
+            sector_labour_cost_spain=(
+                compute_annual_series_summary(sector_lc_total_ind.points, SPAIN_GEO_CODE)
+                if sector_lc_total_ind
+                else None
+            ),
+            sector_labour_cost_eu27=(
+                compute_annual_series_summary(sector_lc_total_ind.points, EU27_AGGREGATE_CODE)
+                if sector_lc_total_ind
+                else None
+            ),
+            sector_labour_cost_ranking=(
+                compute_eu27_ranking(sector_lc_total_ind.points) if sector_lc_total_ind else None
+            ),
+            sector_wage_spain=(
+                compute_annual_series_summary(sector_lc_wage_ind.points, SPAIN_GEO_CODE)
+                if sector_lc_wage_ind
+                else None
+            ),
+            sector_ine_etcl_total=(
+                compute_quarterly_evolution(sector_etcl_total_ind.points)
+                if sector_etcl_total_ind
+                else None
+            ),
+            sector_ine_etcl_wage=(
+                compute_quarterly_evolution(sector_etcl_wage_ind.points)
+                if sector_etcl_wage_ind
                 else None
             ),
         )

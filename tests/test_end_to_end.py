@@ -43,7 +43,9 @@ def test_offline_end_to_end_pipeline_under_three_seconds(
     assert "isoc_sks_itspt" in res_doctor.output
     assert "isoc_sks_itsps" in res_doctor.output
     assert "lfsa_egan2" in res_doctor.output
+    assert "lc_lci_lev" in res_doctor.output
     assert "65134" in res_doctor.output
+    assert "6036" in res_doctor.output
 
     res_report = runner.invoke(app, ["--plain", "report", "--lang", "en"])
     assert res_report.exit_code == 0, res_report.output
@@ -58,7 +60,14 @@ def test_offline_end_to_end_pipeline_under_three_seconds(
     html_text = report_html.read_text(encoding="utf-8")
     assert "isoc_sks_itspt" in html_text
     assert "isoc_sks_itsps" in html_text
+    assert "lc_lci_lev" in html_text
     assert "65134" in html_text
+    assert "6036" in html_text
+    # Strict taxonomy separation: NACE labour-cost datasets must never leak into ISCO CSV.
+    isco_csv = (curated_dir / "ict_specialists_isco.csv").read_text(encoding="utf-8")
+    nace_csv = (curated_dir / "it_sector_nace_j62.csv").read_text(encoding="utf-8")
+    assert "lc_lci_lev" not in isco_csv and ",6036," not in isco_csv
+    assert "lc_lci_lev" in nace_csv and ",6036," in nace_csv
     assert "sepe_paro_cno11_it" in html_text
     assert "sepe_paro_cnae09_it" in html_text
 
