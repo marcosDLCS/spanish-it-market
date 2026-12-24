@@ -8,17 +8,18 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
     return {
         "en": {
             "skip_main": "Skip to main content",
-            "brand": f"Spanish IT Market (sim v{version})",
-            "btn_light": "Light",
-            "btn_dark": "Dark",
+            "brand": f"Spanish IT Market · sim v{version}",
+            "edition_label": "Spain · European Union · Verified Official Series",
+            "btn_light": "Paper",
+            "btn_dark": "Night",
             "btn_hc": "High Contrast",
             "btn_print": "Print / PDF",
-            "hero_eyebrow": "OFFICIAL LABOUR-MARKET REPORT · 5-YEAR SERIES",
-            "hero_title": "5-Year IT Labour Market: Spain vs. Europe",
+            "hero_eyebrow": "Labour Market Dossier · 5-Year Review",
+            "hero_title": "Spain's IT Labour Market Against Europe",
             "hero_subtitle": (
-                "Official, auditable analysis backed exclusively by unaltered snapshots from "
-                "INE, SEPE (Datos del Paro), and Eurostat. ICT Specialists (ISCO-08 / CNO-11) "
-                "and IT Sector (NACE Rev.2 / CNAE-09 Section J & 62–63) are kept strictly separate."
+                "An auditable five-year record built solely from unaltered official releases by "
+                "INE, SEPE, and Eurostat. Occupation-based ICT counts (ISCO-08 / CNO-11) and "
+                "sector-based figures (NACE Rev.2 / CNAE-09) remain strictly separated."
             ),
             "kpi_es_ict": "Spain ICT Specialists",
             "kpi_eu_gap": "Gap vs. EU-27 Average",
@@ -26,32 +27,40 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
             "kpi_ine_sector": "INE EPA Section J",
             "kpi_ine_ict": "INE EPA ICT Jobs (CNO 27+38)",
             "kpi_sepe_unemp": "SEPE ICT Unemp. (CNO 27+38)",
-            "ch1_title": "1. ICT Specialists Across All Industries — Spain vs. EU-27",
+            "ch1_kicker": "Section 01 · Five-Year Trajectory",
+            "ch1_title": "ICT Specialists Across All Industries — Spain vs. EU-27",
             "ch1_badge": "ICT Occupations · All Sectors (ISCO-08)",
+            "ch1_takeaway": "Spain's share of ICT specialists across all industries is benchmarked annually against the EU-27 aggregate.",
             "ch1_note": (
                 "Hollow markers denote provisional or incomplete periods excluded from full-year "
                 "YoY% deltas."
             ),
-            "ch2_title": "2. European Benchmark — Curated Peers & EU-27 Rank",
+            "ch2_kicker": "Section 02 · Peer Standing",
+            "ch2_title": "European Benchmark — Curated Peers & EU-27 Rank",
             "ch2_badge": "ICT Occupations · All Sectors (ISCO-08)",
+            "ch2_takeaway": "Spain is ranked strictly among all 27 EU member states, excluding the EU27_2020 aggregate.",
             "ch2_note": (
                 "Exact ranking is computed strictly across the 27 EU member states (excluding "
                 "the EU27_2020 aggregate)."
             ),
-            "ch3_title": "3. IT Sector Employment — INE EPA Quarterly & Eurostat Section J",
+            "ch3_kicker": "Section 03 · National Workforce",
+            "ch3_title": "IT Sector Employment — INE EPA Quarterly & Eurostat Section J",
             "ch3_badge": "IT Sector Enterprises (NACE J / CNAE 62–63)",
+            "ch3_takeaway": "Quarterly national employment counts inside Information & Communication enterprises.",
             "ch3_note": (
                 "Measures employment inside Information & Communication enterprises (Section J), "
                 "distinct from ICT specialists employed in banks, retail, or industry."
             ),
-            "ch3_ict_title": "3. ICT Occupations Across All Sectors — INE EPA Quarterly (CNO-11 27+38)",
+            "ch3_ict_title": "ICT Occupations Across All Sectors — INE EPA Quarterly (CNO-11 27+38)",
             "ch3_ict_badge": "ICT Occupations · All Sectors (CNO-11 27 & 38)",
             "ch3_ict_note": (
                 "Combines CNO-11 subgroup 27 (ICT Professionals) and subgroup 38 (ICT Technicians) "
                 "across ALL economic sectors in Spain (EPA table 65134)."
             ),
-            "ch4_title": "4. Registered Unemployment & Hiring — SEPE Datos del Paro",
+            "ch4_kicker": "Section 04 · Unemployment & Hiring",
+            "ch4_title": "Registered Unemployment & Hiring — SEPE Datos del Paro",
             "ch4_badge": "SEPE · ICT Occupations (CNO-11 27 & 38)",
+            "ch4_takeaway": "Official SEPE records separate complete December closures from partial year-to-date releases.",
             "ch4_unemp_heading": "Registered Unemployment — ICT Occupations (CNO-11 27+38, all sectors)",
             "ch4_contracts_heading": "Registered Contracts (Annual Cumulative) — ICT Occupations (CNO-11 27+38)",
             "sepe_title_cno_unemp": "Registered Unemployment — ICT Occupations (CNO-11, Monthly)",
@@ -71,7 +80,8 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
                 "No SEPE Datos del Paro snapshot was loaded in .input/sepe/. Place official "
                 "SEPE CSV/XLSX/XLS files or pass --sepe-url to populate this chapter."
             ),
-            "ch5_title": "5. Provenance & SHA-256 Verification Appendix",
+            "ch5_kicker": "Section 05 · Verification & Audit Trail",
+            "ch5_title": "Provenance & SHA-256 Verification Appendix",
             "ch5_intro": (
                 "Every figure, chart point, and table cell in this report maps back to an "
                 "unaltered official payload recorded in .input/manifest.json."
@@ -92,13 +102,13 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
             "legend_eu": "EU-27 (EU27_2020)",
             "legend_prov": "Provisional / Incomplete",
             "no_data": "No data available for this indicator in the current .input/ snapshot.",
-            "nav_ch1": "1. ICT Specialists",
-            "nav_ch2": "2. EU Benchmark",
-            "nav_ch3": "3. IT Sector",
-            "nav_ch3_ict": "3. ICT Jobs (INE)",
-            "nav_ch4": "4. SEPE",
-            "nav_ch4_ict": "4. SEPE ICT (CNO)",
-            "nav_ch5": "5. Provenance",
+            "nav_ch1": "01 · ICT Specialists",
+            "nav_ch2": "02 · EU Benchmark",
+            "nav_ch3": "03 · IT Sector",
+            "nav_ch3_ict": "03 · ICT Jobs (INE)",
+            "nav_ch4": "04 · SEPE",
+            "nav_ch4_ict": "04 · SEPE Paro & Hiring",
+            "nav_ch5": "05 · Provenance",
             "details_ch1": "View underlying 5-year Spain vs. EU-27 data table",
             "details_ch3": "View underlying INE EPA quarterly data table",
             "details_ch3_ict": "View INE EPA CNO-11 27 & 38 quarterly breakdown",
@@ -135,17 +145,18 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
         },
         "es": {
             "skip_main": "Saltar al contenido principal",
-            "brand": f"Mercado TI Español (sim v{version})",
-            "btn_light": "Claro",
-            "btn_dark": "Oscuro",
+            "brand": f"Mercado TI Español · sim v{version}",
+            "edition_label": "España · Unión Europea · Series Oficiales Verificadas",
+            "btn_light": "Papel",
+            "btn_dark": "Noche",
             "btn_hc": "Alto contraste",
             "btn_print": "Imprimir / PDF",
-            "hero_eyebrow": "INFORME OFICIAL DEL MERCADO LABORAL · SERIE 5 AÑOS",
-            "hero_title": "Mercado laboral TI en 5 años: España vs. Europa",
+            "hero_eyebrow": "Dossier del Mercado Laboral · Serie 5 Años",
+            "hero_title": "El mercado laboral TI en España frente a Europa",
             "hero_subtitle": (
-                "Análisis oficial y auditable respaldado exclusivamente por capturas intactas de "
-                "INE, SEPE (Datos del Paro) y Eurostat. Especialistas TIC (ISCO-08 / CNO-11) y "
-                "Sector TI (NACE Rev.2 / CNAE-09 Sección J y 62–63) se mantienen separados."
+                "Registro auditable de cinco años basado únicamente en publicaciones oficiales "
+                "inalteradas de INE, SEPE y Eurostat. Los datos por ocupación (ISCO-08 / CNO-11) "
+                "y por sector (NACE Rev.2 / CNAE-09) se mantienen estrictamente separados."
             ),
             "kpi_es_ict": "Especialistas TIC España",
             "kpi_eu_gap": "Brecha vs. Media UE-27",
@@ -153,32 +164,40 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
             "kpi_ine_sector": "INE EPA Sección J",
             "kpi_ine_ict": "Empleos TIC INE EPA (CNO 27+38)",
             "kpi_sepe_unemp": "Paro TIC SEPE (CNO 27+38)",
-            "ch1_title": "1. Especialistas TIC en todos los sectores — España vs. UE-27",
+            "ch1_kicker": "Sección 01 · Evolución en cinco años",
+            "ch1_title": "Especialistas TIC en todos los sectores — España vs. UE-27",
             "ch1_badge": "Ocupaciones TIC · Todos los sectores (ISCO-08)",
+            "ch1_takeaway": "El peso de los especialistas TIC en todos los sectores en España se compara anualmente con la media UE-27.",
             "ch1_note": (
                 "Los marcadores huecos indican periodos provisionales o incompletos excluidos "
                 "de las variaciones interanuales completas."
             ),
-            "ch2_title": "2. Comparativa europea — Países pares y ranking UE-27",
+            "ch2_kicker": "Sección 02 · Posición europea",
+            "ch2_title": "Comparativa europea — Países pares y ranking UE-27",
             "ch2_badge": "Ocupaciones TIC · Todos los sectores (ISCO-08)",
+            "ch2_takeaway": "España se posiciona únicamente entre los 27 Estados miembros de la UE, excluyendo el agregado EU27_2020.",
             "ch2_note": (
                 "El ranking exacto se calcula únicamente entre los 27 Estados miembros de la UE "
                 "(excluyendo el agregado EU27_2020)."
             ),
-            "ch3_title": "3. Empleo en el Sector TI — INE EPA trimestral y Eurostat Sección J",
+            "ch3_kicker": "Sección 03 · Empleo nacional",
+            "ch3_title": "Empleo en el Sector TI — INE EPA trimestral y Eurostat Sección J",
             "ch3_badge": "Empresas del Sector TI (NACE J / CNAE 62–63)",
+            "ch3_takeaway": "Evolución trimestral del empleo en empresas de Información y Comunicaciones.",
             "ch3_note": (
                 "Mide el empleo dentro de empresas de Información y Comunicaciones (Sección J), "
                 "diferente de los especialistas TIC en banca, comercio o industria."
             ),
-            "ch3_ict_title": "3. Empleos TIC en cualquier sector — INE EPA trimestral (CNO-11 27+38)",
+            "ch3_ict_title": "Empleos TIC en cualquier sector — INE EPA trimestral (CNO-11 27+38)",
             "ch3_ict_badge": "Ocupaciones TIC · Todos los sectores (CNO-11 27 y 38)",
             "ch3_ict_note": (
                 "Combina el subgrupo CNO-11 27 (Profesionales de TI) y el 38 (Técnicos TIC) "
                 "en TODOS los sectores económicos de España (tabla EPA 65134)."
             ),
-            "ch4_title": "4. Paro registrado y contratación — SEPE Datos del Paro",
+            "ch4_kicker": "Sección 04 · Paro y contratación",
+            "ch4_title": "Paro registrado y contratación — SEPE Datos del Paro",
             "ch4_badge": "SEPE · Ocupaciones TIC (CNO-11 27 y 38)",
+            "ch4_takeaway": "Los registros oficiales del SEPE separan los cierres completos de diciembre de los avances acumulados parciales.",
             "ch4_unemp_heading": "Paro Registrado — Ocupaciones TIC (CNO-11 27+38, todos los sectores)",
             "ch4_contracts_heading": "Contratos Registrados (Acum. anual) — Ocupaciones TIC (CNO-11 27+38)",
             "sepe_title_cno_unemp": "Paro Registrado — Ocupaciones TIC (CNO-11, mensual)",
@@ -198,7 +217,8 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
                 "No se cargó ninguna captura de SEPE en .input/sepe/. Añada ficheros oficiales "
                 "CSV/XLSX/XLS del SEPE o use --sepe-url para completar este capítulo."
             ),
-            "ch5_title": "5. Apéndice de procedencia y verificación SHA-256",
+            "ch5_kicker": "Sección 05 · Verificación y trazabilidad",
+            "ch5_title": "Apéndice de procedencia y verificación SHA-256",
             "ch5_intro": (
                 "Cada cifra, punto de gráfico y celda de tabla procede de una descarga oficial "
                 "inalterada registrada en .input/manifest.json."
@@ -219,13 +239,13 @@ def build_story_i18n(version: str) -> dict[str, dict[str, str]]:
             "legend_eu": "UE-27 (EU27_2020)",
             "legend_prov": "Provisional / Incompleto",
             "no_data": "No hay datos disponibles para este indicador en .input/.",
-            "nav_ch1": "1. Especialistas TIC",
-            "nav_ch2": "2. Comparativa UE",
-            "nav_ch3": "3. Sector TI",
-            "nav_ch3_ict": "3. Empleos TIC (INE)",
-            "nav_ch4": "4. SEPE",
-            "nav_ch4_ict": "4. Paro TIC (SEPE)",
-            "nav_ch5": "5. Procedencia",
+            "nav_ch1": "01 · Especialistas TIC",
+            "nav_ch2": "02 · Comparativa UE",
+            "nav_ch3": "03 · Sector TI",
+            "nav_ch3_ict": "03 · Empleos TIC (INE)",
+            "nav_ch4": "04 · SEPE",
+            "nav_ch4_ict": "04 · Paro y Contratos",
+            "nav_ch5": "05 · Procedencia",
             "details_ch1": "Ver tabla de datos España vs. UE-27 (5 años)",
             "details_ch3": "Ver tabla de datos trimestrales INE EPA",
             "details_ch3_ict": "Ver desglose trimestral INE EPA CNO-11 27 y 38",

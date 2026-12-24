@@ -1,4 +1,4 @@
-"""Top-level HTML5 document renderer for the bilingual Spanish IT Market report."""
+"""Editorial broadsheet HTML5 renderer for the bilingual Spanish IT Market report."""
 
 from __future__ import annotations
 
@@ -57,6 +57,174 @@ def _find_entry(
     return None
 
 
+def _build_editorial_takeaways(curated: CuratedDataset) -> dict[str, dict[str, str]]:
+    """Derive 1-sentence, strictly data-backed EN & ES takeaways from curated official figures."""
+    en: dict[str, str] = {}
+    es: dict[str, str] = {}
+
+    # Chapter 1: Spain vs EU-27 ICT specialists share
+    ict_es = curated.ict_share_spain
+    ict_eu = curated.ict_share_eu27
+    if ict_es and ict_es.latest_value is not None and ict_es.end_year is not None:
+        valid_es = [p for p in ict_es.points if p.value is not None]
+        first_es = valid_es[0] if valid_es else None
+        delta_en = ""
+        delta_es = ""
+        if first_es is not None and first_es.value is not None and first_es.year != ict_es.end_year:
+            diff = ict_es.latest_value - first_es.value
+            delta_en = f", moving {_fmt_signed(diff, 1, ' pp')} since {first_es.year}"
+            delta_es = f" ({_fmt_signed(diff, 1, ' pp')} desde {first_es.year})"
+        gap_en = ""
+        gap_es = ""
+        if ict_eu and ict_eu.latest_value is not None:
+            gap = ict_es.latest_value - ict_eu.latest_value
+            rel_en = "below" if gap < 0 else ("above" if gap > 0 else "equal to")
+            rel_es = (
+                "por debajo de" if gap < 0 else ("por encima de" if gap > 0 else "en línea con")
+            )
+            gap_en = (
+                f", standing {abs(gap):.2f} pp {rel_en} the EU-27 average "
+                f"({ict_eu.latest_value:.1f}%)"
+            )
+            gap_es = f", {abs(gap):.2f} pp {rel_es} la media UE-27 ({ict_eu.latest_value:.1f}%)"
+        star = (
+            "*"
+            if ict_es.latest_status in (PeriodStatus.PROVISIONAL, PeriodStatus.INCOMPLETE)
+            else ""
+        )
+        en["ch1_takeaway"] = (
+            f"ICT specialists accounted for {ict_es.latest_value:.1f}%{star} of total employment "
+            f"in Spain in {ict_es.end_year}{delta_en}{gap_en}."
+        )
+        es["ch1_takeaway"] = (
+            f"Los especialistas TIC representaron el {ict_es.latest_value:.1f}%{star} del empleo "
+            f"total en España en {ict_es.end_year}{delta_es}{gap_es}."
+        )
+
+    # Chapter 2: EU-27 ranking & leader
+    ranking = curated.ict_share_ranking
+    if ranking and ranking.spain_rank is not None and ranking.total_countries > 0 and ranking.year:
+        leader = ranking.full_ranking[0] if ranking.full_ranking else None
+        leader_en = (
+            f" Behind EU leader {leader[1]} ({leader[2]:.1f}%), the gap reflects structural "
+            "room to catch up."
+            if leader and leader[1] != "ES"
+            else ""
+        )
+        leader_es = (
+            f" Frente al líder europeo {leader[1]} ({leader[2]:.1f}%), la distancia muestra "
+            "margen estructural de convergencia."
+            if leader and leader[1] != "ES"
+            else ""
+        )
+        es_val_txt = f" ({ranking.spain_value:.1f}%)" if ranking.spain_value is not None else ""
+        en["ch2_takeaway"] = (
+            f"In {ranking.year}, Spain placed #{ranking.spain_rank} of {ranking.total_countries} "
+            f"EU member states{es_val_txt}.{leader_en}"
+        )
+        es["ch2_takeaway"] = (
+            f"En {ranking.year}, España ocupó el puesto #{ranking.spain_rank} de "
+            f"{ranking.total_countries} Estados miembros de la UE{es_val_txt}.{leader_es}"
+        )
+
+    # Chapter 3: INE EPA ICT occupations (or Section J fallback)
+    ine_ict = curated.ine_ict_quarterly
+    if ine_ict and ine_ict.latest_value is not None and ine_ict.latest_period:
+        c27 = (
+            curated.ine_ict_cno27_quarterly.latest_value
+            if curated.ine_ict_cno27_quarterly
+            else None
+        )
+        c38 = (
+            curated.ine_ict_cno38_quarterly.latest_value
+            if curated.ine_ict_cno38_quarterly
+            else None
+        )
+        split_en = (
+            f" ({c27:.1f}k professionals in CNO 27 and {c38:.1f}k technicians in CNO 38)"
+            if c27 is not None and c38 is not None
+            else ""
+        )
+        split_es = (
+            f" ({c27:.1f}k profesionales CNO 27 y {c38:.1f}k técnicos CNO 38)"
+            if c27 is not None and c38 is not None
+            else ""
+        )
+        yoy_en = (
+            f", {_fmt_signed(ine_ict.latest_yoy_pct, 1, '%')} YoY"
+            if ine_ict.latest_yoy_pct is not None
+            else ""
+        )
+        yoy_es = (
+            f", {_fmt_signed(ine_ict.latest_yoy_pct, 1, '%')} interanual"
+            if ine_ict.latest_yoy_pct is not None
+            else ""
+        )
+        en["ch3_takeaway"] = (
+            f"Across all Spanish industries, ICT occupations reached "
+            f"{ine_ict.latest_value:.1f}k employed workers in {ine_ict.latest_period}"
+            f"{yoy_en}{split_en}."
+        )
+        es["ch3_takeaway"] = (
+            f"En el conjunto de la economía española, las ocupaciones TIC alcanzaron "
+            f"{ine_ict.latest_value:.1f}k ocupados en {ine_ict.latest_period}{yoy_es}{split_es}."
+        )
+    elif curated.sector_ine_quarterly and curated.sector_ine_quarterly.latest_value is not None:
+        sq = curated.sector_ine_quarterly
+        period = sq.latest_period or "—"
+        en["ch3_takeaway"] = (
+            f"Employment inside Information & Communication enterprises reached "
+            f"{sq.latest_value:.1f}k workers in {period}."
+        )
+        es["ch3_takeaway"] = (
+            f"El empleo en empresas de Información y Comunicaciones alcanzó "
+            f"{sq.latest_value:.1f}k personas en {period}."
+        )
+
+    # Chapter 4: SEPE 5-year registered unemployment & contracts
+    su = curated.sepe_cno_unemployment
+    sc = curated.sepe_cno_contracts
+    if su and su.points:
+        finals = [p for p in su.points if p.is_complete_for_yoy and p.value is not None]
+        parts_en: list[str] = []
+        parts_es: list[str] = []
+        if len(finals) >= 2 and finals[0].value is not None and finals[-1].value is not None:
+            yoy_en = f" (YoY {_fmt_signed(su.yoy_pct, 1, '%')})" if su.yoy_pct is not None else ""
+            yoy_es = (
+                f" ({_fmt_signed(su.yoy_pct, 1, '%')} interanual)" if su.yoy_pct is not None else ""
+            )
+            parts_en.append(
+                f"Registered ICT unemployment rose from {finals[0].value:,.0f} ({finals[0].period}) "
+                f"to {finals[-1].value:,.0f} ({finals[-1].period}){yoy_en}"
+                if finals[-1].value >= finals[0].value
+                else f"Registered ICT unemployment fell from {finals[0].value:,.0f} "
+                f"({finals[0].period}) to {finals[-1].value:,.0f} ({finals[-1].period}){yoy_en}"
+            )
+            parts_es.append(
+                f"El paro registrado TIC pasó de {finals[0].value:,.0f} ({finals[0].period}) "
+                f"a {finals[-1].value:,.0f} ({finals[-1].period}){yoy_es}"
+            )
+        if su.latest_status is PeriodStatus.INCOMPLETE and su.latest_value is not None:
+            parts_en.append(f"with partial YTD {su.latest_period} at {su.latest_value:,.0f}*")
+            parts_es.append(
+                f"con un avance parcial en {su.latest_period} de {su.latest_value:,.0f}*"
+            )
+        if sc and sc.latest_final_value is not None and sc.latest_final_year is not None:
+            parts_en.append(
+                f"while {sc.latest_final_year} closed at {sc.latest_final_value:,.0f} "
+                "cumulative contracts"
+            )
+            parts_es.append(
+                f"mientras {sc.latest_final_year} cerró con {sc.latest_final_value:,.0f} "
+                "contratos acumulados"
+            )
+        if parts_en:
+            en["ch4_takeaway"] = ", ".join(parts_en) + "."
+            es["ch4_takeaway"] = ", ".join(parts_es) + "."
+
+    return {"en": en, "es": es}
+
+
 def _status_pill_html(status: PeriodStatus | None, *, lang: str) -> str:
     _, label = format_period_status_marker(status, lang=lang)
     if status is PeriodStatus.FINAL:
@@ -90,7 +258,7 @@ def _resolve_sepe_monthly_heading(
 
 
 def _render_cno_glossary_html(ui: dict[str, str]) -> str:
-    """Render an accessible two-card explanation of CNO-11 27 and 38."""
+    """Render a refined two-column broadsheet explanation of CNO-11 27 and 38."""
     return (
         '<div class="cno-glossary">'
         '<div class="cno-card">'
@@ -241,10 +409,13 @@ def _render_sepe_monthly_block(
 
 
 def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
-    """Render a 100% self-contained bilingual WCAG 2.1 AA single-page HTML report."""
+    """Render a 100% self-contained bilingual WCAG 2.1 AA broadsheet HTML report."""
     active_lang = "es" if lang.lower().startswith("es") else "en"
     version = get_version()
     catalog = build_story_i18n(version)
+    takeaways = _build_editorial_takeaways(curated)
+    catalog["en"].update(takeaways["en"])
+    catalog["es"].update(takeaways["es"])
     ui = catalog[active_lang]
 
     ict_es = curated.ict_share_spain
@@ -504,6 +675,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
     )
 
     script_js = render_story_script(catalog, active_lang)
+    edition_date = curated.manifest.generated_at.strftime("%Y-%m-%d UTC")
 
     return f"""<!DOCTYPE html>
 <html lang="{active_lang}" data-theme="light" data-font-scale="md">
@@ -547,10 +719,14 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
       <a class="nav-pill" href="#ch4-heading" data-i18n="{nav_ch4_key}">{escape(ui[nav_ch4_key])}</a>
       <a class="nav-pill" href="#ch5-heading" data-i18n="nav_ch5">{escape(ui["nav_ch5"])}</a>
     </nav>
+
     <article class="hero">
-      <div class="hero-eyebrow" data-i18n="hero_eyebrow">{escape(ui["hero_eyebrow"])}</div>
+      <div class="masthead-meta">
+        <span class="hero-eyebrow" data-i18n="hero_eyebrow">{escape(ui["hero_eyebrow"])}</span>
+        <span class="edition"><span data-i18n="edition_label">{escape(ui["edition_label"])}</span> · {escape(edition_date)}</span>
+      </div>
       <h1 data-i18n="hero_title">{escape(ui["hero_title"])}</h1>
-      <p data-i18n="hero_subtitle">{escape(ui["hero_subtitle"])}</p>
+      <p class="hero-deck" data-i18n="hero_subtitle">{escape(ui["hero_subtitle"])}</p>
       <div class="kpi-grid">
         <div class="kpi-card kpi-es">
           <div class="kpi-label" data-i18n="kpi_es_ict">{escape(ui["kpi_es_ict"])}</div>
@@ -578,9 +754,13 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
 
     <section class="chapter" aria-labelledby="ch1-heading">
       <div class="chapter-header">
-        <h2 id="ch1-heading" data-i18n="ch1_title">{escape(ui["ch1_title"])}</h2>
+        <div class="chapter-title-wrap">
+          <div class="chapter-kicker" data-i18n="ch1_kicker">{escape(ui["ch1_kicker"])}</div>
+          <h2 id="ch1-heading" data-i18n="ch1_title">{escape(ui["ch1_title"])}</h2>
+        </div>
         <span class="badge badge-isco" data-i18n="ch1_badge">{escape(ui["ch1_badge"])}</span>
       </div>
+      <p class="takeaway" data-i18n="ch1_takeaway">{escape(ui["ch1_takeaway"])}</p>
       <div class="chart-wrap">{ch1_svg}</div>
       <div class="legend">
         <span><i class="legend-swatch" style="background:var(--accent-es)"></i><span data-i18n="legend_es">{escape(ui["legend_es"])}</span></span>
@@ -594,9 +774,13 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
 
     <section class="chapter" aria-labelledby="ch2-heading">
       <div class="chapter-header">
-        <h2 id="ch2-heading" data-i18n="ch2_title">{escape(ui["ch2_title"])}</h2>
+        <div class="chapter-title-wrap">
+          <div class="chapter-kicker" data-i18n="ch2_kicker">{escape(ui["ch2_kicker"])}</div>
+          <h2 id="ch2-heading" data-i18n="ch2_title">{escape(ui["ch2_title"])}</h2>
+        </div>
         <span class="badge badge-isco" data-i18n="ch2_badge">{escape(ui["ch2_badge"])}</span>
       </div>
+      <p class="takeaway" data-i18n="ch2_takeaway">{escape(ui["ch2_takeaway"])}</p>
       <div class="chart-wrap">{ch2_svg}</div>
       <div class="table-wrap"><table class="data-table">
         <thead>
@@ -617,9 +801,13 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
 
     <section class="chapter" aria-labelledby="ch3-heading">
       <div class="chapter-header">
-        <h2 id="ch3-heading" data-i18n="{ch3_title_key}">{escape(ui[ch3_title_key])}</h2>
+        <div class="chapter-title-wrap">
+          <div class="chapter-kicker" data-i18n="ch3_kicker">{escape(ui["ch3_kicker"])}</div>
+          <h2 id="ch3-heading" data-i18n="{ch3_title_key}">{escape(ui[ch3_title_key])}</h2>
+        </div>
         <span class="{ch3_badge_cls}" data-i18n="{ch3_badge_key}">{escape(ui[ch3_badge_key])}</span>
       </div>
+      <p class="takeaway" data-i18n="ch3_takeaway">{escape(ui["ch3_takeaway"])}</p>
       <div class="chart-wrap">{ch3_svg}</div>
       <p class="chart-note" data-i18n="{ch3_note_key}">{escape(ui[ch3_note_key])}</p>
       {ch3_glossary_html}
@@ -630,18 +818,25 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
 
     <section class="chapter" aria-labelledby="ch4-heading">
       <div class="chapter-header">
-        <h2 id="ch4-heading" data-i18n="ch4_title">{escape(ui["ch4_title"])}</h2>
+        <div class="chapter-title-wrap">
+          <div class="chapter-kicker" data-i18n="ch4_kicker">{escape(ui["ch4_kicker"])}</div>
+          <h2 id="ch4-heading" data-i18n="ch4_title">{escape(ui["ch4_title"])}</h2>
+        </div>
         <span class="badge badge-isco" data-i18n="ch4_badge">{escape(ui["ch4_badge"])}</span>
       </div>
+      <p class="takeaway" data-i18n="ch4_takeaway">{escape(ui["ch4_takeaway"])}</p>
       {sepe_blocks}
       {sepe_sources}
     </section>
 
     <section class="chapter" aria-labelledby="ch5-heading">
       <div class="chapter-header">
-        <h2 id="ch5-heading" data-i18n="ch5_title">{escape(ui["ch5_title"])}</h2>
+        <div class="chapter-title-wrap">
+          <div class="chapter-kicker" data-i18n="ch5_kicker">{escape(ui["ch5_kicker"])}</div>
+          <h2 id="ch5-heading" data-i18n="ch5_title">{escape(ui["ch5_title"])}</h2>
+        </div>
       </div>
-      <p data-i18n="ch5_intro">{escape(ui["ch5_intro"])}</p>
+      <p class="chart-note" data-i18n="ch5_intro">{escape(ui["ch5_intro"])}</p>
       <div class="table-wrap"><table class="data-table">
         <thead>
           <tr>
@@ -660,6 +855,7 @@ def generate_html_report(curated: CuratedDataset, *, lang: str = "en") -> str:
 
   <footer role="contentinfo">
     <p data-i18n="footer_text">{escape(ui["footer_text"])}</p>
+    <p class="mono">SHA-256 · {len(curated.manifest.entries)} snapshot(s) · {escape(edition_date)}</p>
   </footer>
   <script>{script_js}</script>
 </body>

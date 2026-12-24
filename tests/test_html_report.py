@@ -87,7 +87,16 @@ def test_html_report_wcag_controls_landmarks_and_details(tmp_path: Path) -> None
 
     assert '<html lang="en"' in html_en
     assert '<html lang="es"' in html_es
-    assert "Mercado laboral TI en 5 años" in html_es
+    assert "El mercado laboral TI en España frente a Europa" in html_es
+    # Editorial broadsheet design tokens & data-backed chapter takeaways.
+    assert "#f6f1e7" in html_en
+    assert "--font-serif" in html_en
+    assert 'class="masthead-meta"' in html_en
+    assert 'class="takeaway"' in html_en
+    assert "ICT specialists accounted for 4.8%" in html_en
+    assert "Los especialistas TIC representaron el 4.8%" in html_es
+    assert "ES 4.8%" in html_en
+    assert "EU-27 5.0%" in html_en
 
     for token in (
         'class="skip-link"',
