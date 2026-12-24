@@ -5,13 +5,9 @@ from __future__ import annotations
 from html import escape
 from urllib.parse import urlparse
 
-from rich import box
-from rich.table import Table
-
-from src.domain.models import ProvenanceManifest, SourceMetadata
+from src.domain.models import SourceMetadata
 from src.domain.sources import PeriodStatus
 from src.i18n import t
-from src.presentation.console import get_console, is_plain_mode
 
 
 def format_number(val: float | None, decimals: int = 1, suffix: str = "") -> str:
@@ -94,28 +90,3 @@ def format_provenance_html(entry: SourceMetadata | None, *, lang: str = "en") ->
         f"{link_html}"
         f"</p>"
     )
-
-
-def render_provenance_table(manifest: ProvenanceManifest, *, lang: str = "en") -> None:
-    """Render an 80-column provenance citation table referencing every snapshot."""
-    box_style = box.ASCII if is_plain_mode() else box.ROUNDED
-    table = Table(title=t("report.prov_title", lang), box=box_style, width=80)
-    table.add_column(t("report.prov_col_source", lang), style="code", no_wrap=True, width=10)
-    table.add_column(t("report.prov_col_dataset", lang), no_wrap=True, width=16)
-    table.add_column(t("report.prov_col_taxonomy", lang), no_wrap=True, width=20)
-    table.add_column(t("report.prov_col_date", lang), no_wrap=True, width=10)
-    table.add_column("SHA-256", style="muted", no_wrap=True, width=12)
-
-    for entry in manifest.entries:
-        table.add_row(
-            entry.source.value.upper(),
-            entry.dataset_id[:16],
-            entry.taxonomy.value[:20],
-            entry.retrieved_at.strftime("%Y-%m-%d"),
-            entry.sha256[:12],
-        )
-
-    con = get_console()
-    con.print(table)
-    for entry in manifest.entries:
-        con.print(f"[muted]• {format_source_badge(entry)}: {entry.official_url}[/muted]")

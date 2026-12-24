@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `SIMP-1` | `P2` | `Simplicity` | Simplicity | Split Monolithic `sepe.py` & `renderer.py` Modules and Remove Dead Code |
 | `DES-1` | `P2` | `Design` | Accessibility / Design | Persist HTML Report Preferences, Auto-Theme & Keyboard-Accessible Chart Tooltips |
 | `DOC-1` | `P2` | `Documentation` | Didactical Documentation | Sync Bilingual Guides & `SOURCES.md` with Current CLI/SEPE Behavior + Troubleshooting |
 | `FEAT-1` | `P2` | `Features` | New Disruptive Features | ICT Specialists Gender Gap Analysis (`ict_specialists_isco`: INE `65134` & Eurostat `isoc_sks_itsps`) |
@@ -86,13 +85,7 @@ _No pending tasks._
 
 ## 🧹 Simplicity
 
-### `SIMP-1` (`P2`) — Split Monolithic `sepe.py` & `renderer.py` Modules and Remove Dead Code
-- **Goal:** Break down the two 850+ LOC monoliths into focused, readable submodules and remove dead presentation code left behind after v1 refactors.
-- **Target Components:** `src/ingestion/sepe.py`, `src/presentation/story/renderer.py`, `src/presentation/views/common.py`, `src/presentation/views/__init__.py`, and corresponding tests.
-- **Acceptance Criteria:**
-  1. Remove dead/unused `render_provenance_table` from `src/presentation/views/common.py` and `__init__.py` (or wire/clean any obsolete references and i18n keys if unused, preserving 100% EN/ES key symmetry).
-  2. Split `src/ingestion/sepe.py` (859 LOC) into cohesive units (e.g., discovery vs. tabular/XLS parsing vs. client orchestration) and decompose `src/presentation/story/renderer.py` (863 LOC) into clear chapter/takeaway builders, keeping public imports backwards-compatible.
-  3. Every resulting module stays concise (< ~400 LOC), passes Ruff and Pytest offline in < 3 seconds, and maintains strict Python 3.14+ typing.
+_No pending tasks._
 
 ---
 

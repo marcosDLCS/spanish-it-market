@@ -8,7 +8,6 @@ from src.presentation.views.common import (
     format_provenance_html,
     format_signed,
     format_source_badge,
-    render_provenance_table,
 )
 from src.presentation.views.report_view import render_console_report
 
@@ -21,5 +20,4 @@ __all__ = [
     "format_signed",
     "format_source_badge",
     "render_console_report",
-    "render_provenance_table",
 ]
