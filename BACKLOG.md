@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `ARCH-1` | `P1` | `Architecture` | Data Truth & Provenance | Preserve Unaffected Snapshots & Local SEPE Files on Selective `sim fetch` |
 | `ARCH-2` | `P1` | `Architecture` | Performance | Reuse HTTP Connections & Bounded Parallel Fetching in Ingestion |
 | `SEC-1` | `P1` | `Security` | Security & Hygiene | Harden `IneMcpClient` Allowlisting, HTML/SVG Escaping Guard & Local Dependency Audit |
 | `COH-1` | `P2` | `Cohesion` | Simplicity / Cohesion | Deduplicate Number Formatters & Tighten Chart/Renderer Type Contracts |
@@ -60,15 +59,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 ---
 
 ## 🏗️ Architecture
-
-### `ARCH-1` (`P1`) — Preserve Unaffected Snapshots & Local SEPE Files on Selective `sim fetch`
-- **Goal:** Stop `FetchService.fetch()` from unconditionally wiping all of `.input/` before ingesting, which currently deletes unaffected sources during `sim fetch --source <name>` and wipes user-supplied local files in `.input/sepe/` before `SepeClient.ingest_local_files()` can read them (contradicting `docs/GUIDE_EN.md` §5).
-- **Target Components:** `src/services/fetch_service.py`, `src/ingestion/manifest.py`, `src/cli.py`, `tests/test_fetch_service.py`, and `tests/test_cli.py`.
-- **Acceptance Criteria:**
-  1. When fetching a subset of sources (`--source ine`, `--source sepe`, `--source eurostat`), only the selected source subdirectory is refreshed (preserving unaffected `.input/<other>/` snapshots and merging their entries in `.input/manifest.json`), unless an explicit `--clean`/`--fresh` flag or full-source fetch replaces them.
-  2. Local official SEPE files placed in `.input/sepe/` are preserved and ingested cleanly when running `sim fetch --source sepe` (never deleted prior to `ingest_local_files()`).
-  3. Expose optional `--ine-table` (validated against `65134`, `65123`, `79281`) in `sim fetch` so existing `FetchService.fetch(..., ine_table_id=...)` support is accessible from CLI.
-  4. Offline deterministic unit tests cover selective refresh preservation, local `.input/sepe/` ingestion, manifest merging, and `--ine-table` validation.
 
 ### `ARCH-2` (`P1`) — Reuse HTTP Connections & Bounded Parallel Fetching in Ingestion
 - **Goal:** Eliminate per-request TCP/TLS handshakes and sequential bottlenecks when `sim fetch` downloads ~15+ official snapshots (INE + 5-year SEPE `.xls` workbooks + Eurostat).

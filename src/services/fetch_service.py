@@ -17,6 +17,27 @@ from src.ingestion.manifest import ManifestManager
 from src.ingestion.sepe import SepeClient
 
 ALL_SOURCES: tuple[DataSource, ...] = (DataSource.INE, DataSource.SEPE, DataSource.EUROSTAT)
+VALID_INE_TABLES: tuple[str, ...] = ("65134", "65123", "79281")
+_SEPE_LOCAL_SUFFIXES: frozenset[str] = frozenset({".xls", ".xlsx", ".csv"})
+
+
+def _has_local_sepe_files(sepe_dir: Path) -> bool:
+    """Return True when official local SEPE tabular files already exist in ``.input/sepe/``."""
+    if not sepe_dir.is_dir():
+        return False
+    return any(
+        item.is_file() and item.suffix.lower() in _SEPE_LOCAL_SUFFIXES
+        for item in sepe_dir.iterdir()
+    )
+
+
+def validate_ine_table_id(table_id: str) -> str:
+    """Validate requested INE EPA table ID against the official supported catalogue."""
+    cleaned = table_id.strip()
+    if cleaned not in VALID_INE_TABLES:
+        valid_str = ", ".join(VALID_INE_TABLES)
+        raise ValidationError(f"Unsupported INE table ID '{table_id}'. Valid options: {valid_str}.")
+    return cleaned
 
 
 @dataclass(frozen=True)
@@ -70,14 +91,25 @@ class FetchService:
         ine_mcp_command: str = "uvx ine-mcp",
         ine_table_id: str = INE_EPA_OCCUPATION_TABLE_ID,
         sepe_urls: Sequence[str] = (),
+        fresh: bool = False,
     ) -> FetchSummary:
         """Fetch selected official sources and persist merged ``.input/manifest.json``."""
         selected = tuple(dict.fromkeys(sources))
         if not selected:
             raise ValidationError("At least one data source must be selected.")
+        if DataSource.INE in selected:
+            ine_table_id = validate_ine_table_id(ine_table_id)
 
-        # Always start from a clean .input/ folder so stale snapshots cannot linger.
-        clear_directory(input_dir)
+        if fresh:
+            clear_directory(input_dir)
+        else:
+            for src in selected:
+                if src is DataSource.SEPE:
+                    sepe_dir = input_dir / src.value
+                    if sepe_urls or not _has_local_sepe_files(sepe_dir):
+                        clear_directory(sepe_dir)
+                else:
+                    clear_directory(input_dir / src.value)
 
         items: list[FetchItemResult] = []
         new_entries: list[SourceMetadata] = []
@@ -150,10 +182,18 @@ class FetchService:
 
         manifest: ProvenanceManifest | None = None
         manifest_path: Path | None = None
+        manager = ManifestManager(input_dir)
         if new_entries:
-            manager = ManifestManager(input_dir)
-            manifest = manager.save_entries(new_entries)
+            replace_scope = ALL_SOURCES if fresh else selected
+            manifest = manager.save_entries(new_entries, replace_sources=replace_scope)
             manifest_path = manager.manifest_path
+        elif manager.manifest_path.is_file():
+            try:
+                manifest = manager.load()
+                manifest_path = manager.manifest_path
+            except ValidationError:
+                manifest = None
+                manifest_path = None
 
         return FetchSummary(
             manifest_path=manifest_path,

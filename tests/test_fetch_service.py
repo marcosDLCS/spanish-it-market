@@ -158,3 +158,109 @@ def test_cli_fetch_invokes_service_and_renders_80_col_table(
     assert res.exit_code == 0
     assert "sepe" in res.output
     assert "SKIP" in res.output
+
+
+def test_selective_fetch_preserves_unaffected_sources_and_manifest(tmp_path: Path) -> None:
+    eurostat_payload = {
+        "id": ["unit", "geo", "time"],
+        "size": [1, 1, 1],
+        "dimension": {
+            "unit": {"category": {"index": {"PC_EMP": 0}}},
+            "geo": {"category": {"index": {"ES": 0}}},
+            "time": {"category": {"index": {"2025": 0}}},
+        },
+        "value": {"0": 4.7},
+    }
+    ine_payload = [
+        {
+            "Nombre": "Ocupados. Total Nacional. Ambos sexos. Profesionales de las tecnologías de la información. Valor absoluto.",
+            "Data": [{"Anyo": 2025, "FK_Periodo": 19, "Valor": 400.0}],
+        }
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "servicios.ine.es":
+            return httpx.Response(200, json=ine_payload)
+        return httpx.Response(200, json=eurostat_payload)
+
+    service = _make_service(OfficialHttpClient(transport=httpx.MockTransport(handler)))
+    initial = service.fetch(tmp_path, sources=[DataSource.EUROSTAT])
+    assert initial.manifest is not None
+    assert len(initial.manifest.entries) == 2
+    eurostat_file = tmp_path / "eurostat" / "eurostat_isoc_sks_itspt.json"
+    assert eurostat_file.is_file()
+
+    # Selective fetch of INE must keep Eurostat snapshot files and manifest entries intact.
+    updated = service.fetch(tmp_path, sources=[DataSource.INE])
+    assert eurostat_file.is_file()
+    assert updated.manifest is not None
+    sources = {e.source for e in updated.manifest.entries}
+    assert sources == {DataSource.EUROSTAT, DataSource.INE}
+    assert ManifestManager(tmp_path).verify() == []
+
+
+def test_selective_sepe_fetch_preserves_and_ingests_local_files(tmp_path: Path) -> None:
+    sepe_dir = tmp_path / "sepe"
+    sepe_dir.mkdir(parents=True)
+    local_csv = sepe_dir / "sepe_paro_cno11_2025_12.csv"
+    local_csv.write_text(
+        "periodo;cno;parados\n2025-12;271;1200\n2025-12;381;800\n",
+        encoding="utf-8",
+    )
+
+    service = _make_service(
+        OfficialHttpClient(transport=httpx.MockTransport(lambda req: httpx.Response(404)))
+    )
+    summary = service.fetch(tmp_path, sources=[DataSource.SEPE])
+
+    assert local_csv.is_file()
+    assert summary.manifest is not None
+    assert len(summary.manifest.entries) == 1
+    assert summary.manifest.entries[0].source is DataSource.SEPE
+    assert summary.items[0].status == "OK"
+    assert ManifestManager(tmp_path).verify() == []
+
+
+def test_fresh_fetch_wipes_unaffected_sources(tmp_path: Path) -> None:
+    other_file = tmp_path / "eurostat" / "stale.json"
+    other_file.parent.mkdir(parents=True)
+    other_file.write_text("{}", encoding="utf-8")
+
+    ine_payload = [
+        {
+            "Nombre": "Ocupados. Total Nacional. Ambos sexos. Profesionales de las tecnologías de la información. Valor absoluto.",
+            "Data": [{"Anyo": 2025, "FK_Periodo": 19, "Valor": 400.0}],
+        }
+    ]
+    service = _make_service(
+        OfficialHttpClient(
+            transport=httpx.MockTransport(lambda req: httpx.Response(200, json=ine_payload))
+        )
+    )
+    summary = service.fetch(tmp_path, sources=[DataSource.INE], fresh=True)
+    assert not other_file.exists()
+    assert summary.manifest is not None
+    assert len(summary.manifest.entries) == 1
+
+
+def test_cli_fetch_validates_ine_table_option(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    bad = runner.invoke(app, ["fetch", "--source", "ine", "--ine-table", "99999"])
+    assert bad.exit_code == 1
+    assert "99999" in bad.output
+
+    captured: dict[str, object] = {}
+
+    def fake_fetch(self: FetchService, input_dir: Path, **kwargs: object) -> object:
+        from src.services.fetch_service import FetchSummary
+
+        captured.update(kwargs)
+        return FetchSummary(manifest_path=None, manifest=None, items=())
+
+    monkeypatch.setattr(FetchService, "fetch", fake_fetch)
+    good = runner.invoke(app, ["fetch", "--source", "ine", "--ine-table", "65123", "--fresh"])
+    assert good.exit_code == 0
+    assert captured["ine_table_id"] == "65123"
+    assert captured["fresh"] is True

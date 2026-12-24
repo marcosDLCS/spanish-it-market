@@ -251,10 +251,20 @@ def fetch_cmd(
         "--ine-mcp-cmd",
         help="Local stdio command for es-ine/mcp.",
     ),
+    ine_table: str | None = typer.Option(
+        None,
+        "--ine-table",
+        help="INE EPA table ID to fetch (65134, 65123, or 79281).",
+    ),
     sepe_url: list[str] | None = typer.Option(
         None,
         "--sepe-url",
         help="Official allowlisted HTTPS URL(s) for SEPE Datos del Paro CSV/XLSX files.",
+    ),
+    fresh: bool = typer.Option(
+        False,
+        "--fresh",
+        help="Wipe all of .input/ before fetching instead of only selected sources.",
     ),
     years: int | None = typer.Option(
         None,
@@ -272,7 +282,8 @@ def fetch_cmd(
     """Download official INE, SEPE, and Eurostat snapshots into .input/."""
     from src.domain.exceptions import ValidationError
     from src.domain.sources import DataSource
-    from src.services.fetch_service import ALL_SOURCES, FetchService
+    from src.ingestion.ine_api import INE_EPA_OCCUPATION_TABLE_ID
+    from src.services.fetch_service import ALL_SOURCES, FetchService, validate_ine_table_id
 
     with _cli_error_boundary():
         cfg = load_config()
@@ -281,6 +292,11 @@ def fetch_cmd(
         use_mcp = cfg.ine_mcp_enabled if ine_mcp is None else ine_mcp
         mcp_url = ine_mcp_url if ine_mcp_url is not None else cfg.ine_mcp_url
         mcp_cmd = ine_mcp_cmd if ine_mcp_cmd is not None else cfg.ine_mcp_command
+        table_id = (
+            validate_ine_table_id(ine_table)
+            if ine_table is not None
+            else INE_EPA_OCCUPATION_TABLE_ID
+        )
 
         if source:
             selected: list[DataSource] = []
@@ -303,7 +319,9 @@ def fetch_cmd(
             use_ine_mcp=use_mcp,
             ine_mcp_url=mcp_url,
             ine_mcp_command=mcp_cmd,
+            ine_table_id=table_id,
             sepe_urls=tuple(sepe_url or ()),
+            fresh=fresh,
         )
         _render_fetch_summary(summary, active_lang)
 

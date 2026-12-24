@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -81,13 +81,35 @@ class ManifestManager:
             raise ValidationError("Provenance manifest root must be a JSON object.")
         return ProvenanceManifest.from_dict(raw)
 
-    def save_entries(self, entries: Sequence[SourceMetadata]) -> ProvenanceManifest:
-        """Merge new entries by (source, dataset_id) and atomically write manifest.json."""
+    def save_entries(
+        self,
+        entries: Sequence[SourceMetadata],
+        *,
+        replace_sources: Collection[DataSource] | None = None,
+    ) -> ProvenanceManifest:
+        """Merge new entries by (source, dataset_id) and atomically write manifest.json.
+
+        When ``replace_sources`` is provided, existing entries belonging to those
+        sources are replaced while unaffected sources whose snapshot files still exist
+        on disk are preserved.
+        """
         existing: dict[tuple[DataSource, str], SourceMetadata] = {}
         if self.manifest_path.is_file():
-            prior = self.load()
-            for item in prior.entries:
-                existing[(item.source, item.dataset_id)] = item
+            try:
+                prior = self.load()
+            except ValidationError:
+                prior = None
+            if prior is not None:
+                replaced = set(replace_sources) if replace_sources is not None else set()
+                base_resolved = self.input_dir.resolve()
+                for item in prior.entries:
+                    if item.source in replaced:
+                        continue
+                    if replace_sources is not None:
+                        candidate = (self.input_dir / item.local_path).resolve()
+                        if not candidate.is_relative_to(base_resolved) or not candidate.is_file():
+                            continue
+                    existing[(item.source, item.dataset_id)] = item
 
         for entry in entries:
             existing[(entry.source, entry.dataset_id)] = entry
