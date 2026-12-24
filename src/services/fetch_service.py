@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from src.domain.exceptions import ValidationError
 from src.domain.models import MarketIndicator, ProvenanceManifest, SourceMetadata
 from src.domain.sources import DataSource
 from src.ingestion.eurostat import EurostatClient
+from src.ingestion.http import OfficialHttpClient
 from src.ingestion.ine_api import INE_EPA_OCCUPATION_TABLE_ID, IneApiClient
 from src.ingestion.ine_mcp import IneMcpClient
 from src.ingestion.manifest import ManifestManager
@@ -74,11 +76,13 @@ class FetchService:
         ine_mcp_client: IneMcpClient | None = None,
         sepe_client: SepeClient | None = None,
         eurostat_client: EurostatClient | None = None,
+        http_client: OfficialHttpClient | None = None,
     ) -> None:
-        self._ine_api = ine_api_client or IneApiClient()
+        shared_http = http_client or OfficialHttpClient()
+        self._ine_api = ine_api_client or IneApiClient(http_client=shared_http)
         self._ine_mcp = ine_mcp_client
-        self._sepe = sepe_client or SepeClient()
-        self._eurostat = eurostat_client or EurostatClient()
+        self._sepe = sepe_client or SepeClient(http_client=shared_http)
+        self._eurostat = eurostat_client or EurostatClient(http_client=shared_http)
 
     def fetch(
         self,
@@ -114,71 +118,79 @@ class FetchService:
         items: list[FetchItemResult] = []
         new_entries: list[SourceMetadata] = []
 
-        if DataSource.INE in selected:
-            if use_ine_mcp:
-                mcp_client = self._ine_mcp or IneMcpClient(
-                    mcp_url=ine_mcp_url,
-                    mcp_command=ine_mcp_command,
-                )
-                meta, indicators = mcp_client.fetch_table(
-                    input_dir,
-                    table_id=ine_table_id,
-                    window_years=window_years,
-                )
-            else:
-                meta, indicators = self._ine_api.fetch_table(
-                    input_dir,
-                    table_id=ine_table_id,
-                    window_years=window_years,
-                )
-            new_entries.append(meta)
-            items.append(_result_from_pair(meta, indicators))
+        with ExitStack() as stack:
+            seen_http: set[int] = set()
+            for client_obj in (self._ine_api, self._sepe, self._eurostat):
+                http_obj = getattr(client_obj, "_http", None)
+                if isinstance(http_obj, OfficialHttpClient) and id(http_obj) not in seen_http:
+                    seen_http.add(id(http_obj))
+                    stack.enter_context(http_obj)
 
-        if DataSource.SEPE in selected:
-            if sepe_urls:
-                sepe_pairs = self._sepe.fetch_from_urls(
-                    input_dir,
-                    sepe_urls,
-                    window_years=window_years,
-                )
-            else:
-                sepe_pairs = self._sepe.ingest_local_files(
-                    input_dir,
-                    window_years=window_years,
-                )
-                if not sepe_pairs:
-                    discovered_refs = self._sepe.discover_official_occupation_xls_urls(
-                        window_years=window_years
+            if DataSource.INE in selected:
+                if use_ine_mcp:
+                    mcp_client = self._ine_mcp or IneMcpClient(
+                        mcp_url=ine_mcp_url,
+                        mcp_command=ine_mcp_command,
                     )
-                    if discovered_refs:
-                        sepe_pairs = self._sepe.fetch_occupation_workbooks(
-                            input_dir,
-                            discovered_refs,
-                        )
-            if sepe_pairs:
-                for meta, indicators in sepe_pairs:
-                    new_entries.append(meta)
-                    items.append(_result_from_pair(meta, indicators))
-            else:
-                items.append(
-                    FetchItemResult(
-                        source=DataSource.SEPE,
-                        dataset_id="paro_datos",
-                        taxonomy="-",
-                        point_count=0,
-                        sha256_short="-",
-                        status="SKIP",
-                        note="No SEPE URL or local file found in .input/sepe/.",
+                    meta, indicators = mcp_client.fetch_table(
+                        input_dir,
+                        table_id=ine_table_id,
+                        window_years=window_years,
                     )
-                )
-
-        if DataSource.EUROSTAT in selected:
-            for meta, indicators in (
-                self._eurostat.fetch_ict_specialists(input_dir, window_years=window_years),
-                self._eurostat.fetch_it_sector_employment(input_dir, window_years=window_years),
-            ):
+                else:
+                    meta, indicators = self._ine_api.fetch_table(
+                        input_dir,
+                        table_id=ine_table_id,
+                        window_years=window_years,
+                    )
                 new_entries.append(meta)
                 items.append(_result_from_pair(meta, indicators))
+
+            if DataSource.SEPE in selected:
+                if sepe_urls:
+                    sepe_pairs = self._sepe.fetch_from_urls(
+                        input_dir,
+                        sepe_urls,
+                        window_years=window_years,
+                    )
+                else:
+                    sepe_pairs = self._sepe.ingest_local_files(
+                        input_dir,
+                        window_years=window_years,
+                    )
+                    if not sepe_pairs:
+                        discovered_refs = self._sepe.discover_official_occupation_xls_urls(
+                            window_years=window_years
+                        )
+                        if discovered_refs:
+                            sepe_pairs = self._sepe.fetch_occupation_workbooks(
+                                input_dir,
+                                discovered_refs,
+                            )
+                if sepe_pairs:
+                    for meta, indicators in sepe_pairs:
+                        new_entries.append(meta)
+                        items.append(_result_from_pair(meta, indicators))
+                else:
+                    items.append(
+                        FetchItemResult(
+                            source=DataSource.SEPE,
+                            dataset_id="paro_datos",
+                            taxonomy="-",
+                            point_count=0,
+                            sha256_short="-",
+                            status="SKIP",
+                            note="No SEPE URL or local file found in .input/sepe/.",
+                        )
+                    )
+
+            if DataSource.EUROSTAT in selected:
+                for meta, indicators in (
+                    self._eurostat.fetch_ict_specialists(input_dir, window_years=window_years),
+                    self._eurostat.fetch_it_sector_employment(input_dir, window_years=window_years),
+                ):
+                    new_entries.append(meta)
+                    items.append(_result_from_pair(meta, indicators))
 
         manifest: ProvenanceManifest | None = None
         manifest_path: Path | None = None

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import ssl
+import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from types import TracebackType
 from urllib.parse import urljoin
 
 import httpx
@@ -69,11 +72,39 @@ class OfficialHttpClient:
         self._backoff_base = max(0.0, backoff_base)
         self._sleep_fn = sleep_fn
         self._user_agent = user_agent
+        self._client_lock = threading.Lock()
+        self._shared_client: httpx.Client | None = None
+        self._context_depth = 0
+
+    def __enter__(self) -> OfficialHttpClient:
+        with self._client_lock:
+            self._context_depth += 1
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        with self._client_lock:
+            self._context_depth = max(0, self._context_depth - 1)
+            if self._context_depth == 0 and self._shared_client is not None:
+                self._shared_client.close()
+                self._shared_client = None
+
+    def close(self) -> None:
+        """Close the shared underlying httpx.Client if currently open."""
+        with self._client_lock:
+            self._context_depth = 0
+            if self._shared_client is not None:
+                self._shared_client.close()
+                self._shared_client = None
 
     def _build_client(self) -> httpx.Client:
-        verify: bool | str = True
+        verify: bool | ssl.SSLContext = True
         if self._transport is None and certifi is not None:
-            verify = certifi.where()
+            verify = ssl.create_default_context(cafile=certifi.where())
         return httpx.Client(
             transport=self._transport,
             timeout=self._timeout,
@@ -82,53 +113,71 @@ class OfficialHttpClient:
             headers={"User-Agent": self._user_agent, "Accept": "application/json, text/csv, */*"},
         )
 
+    def _get_with_client(
+        self,
+        client: httpx.Client,
+        url: str,
+        params: QueryParams = None,
+        headers: Mapping[str, str] | None = None,
+    ) -> RawHttpPayload:
+        validated_url = validate_official_https_url(url)
+        current_url = validated_url
+        current_params = params
+
+        redirects_followed = 0
+        while True:
+            response = self._request_with_retries(
+                client, current_url, current_params, headers=headers
+            )
+            if response.is_redirect:
+                location = response.headers.get("location")
+                if not location:
+                    raise IngestionError(
+                        f"Redirect response ({response.status_code}) missing Location header "
+                        f"from {response.request.url}."
+                    )
+                redirects_followed += 1
+                if redirects_followed > MAX_REDIRECTS:
+                    raise IngestionError(
+                        f"Exceeded maximum redirects ({MAX_REDIRECTS}) fetching {validated_url}."
+                    )
+                next_url = urljoin(str(response.request.url), location)
+                current_url = validate_official_https_url(next_url)
+                current_params = None
+                continue
+
+            if response.status_code >= 400:
+                raise IngestionError(
+                    f"Official source returned HTTP {response.status_code} for "
+                    f"{response.request.url}."
+                )
+
+            return RawHttpPayload(
+                url=str(response.request.url),
+                status_code=response.status_code,
+                content=response.content,
+                content_type=response.headers.get("content-type", ""),
+                retrieved_at=datetime.now(UTC),
+            )
+
     def get(
         self,
         url: str,
         params: QueryParams = None,
         headers: Mapping[str, str] | None = None,
     ) -> RawHttpPayload:
-        """Perform an allowlisted HTTPS GET request, validating every redirect hop."""
-        validated_url = validate_official_https_url(url)
-        current_url = validated_url
-        current_params = params
-
+        """Perform an allowlisted HTTPS GET request, reusing pooled client when in context."""
+        with self._client_lock:
+            if self._context_depth > 0:
+                if self._shared_client is None:
+                    self._shared_client = self._build_client()
+                shared = self._shared_client
+            else:
+                shared = None
+        if shared is not None:
+            return self._get_with_client(shared, url, params=params, headers=headers)
         with self._build_client() as client:
-            redirects_followed = 0
-            while True:
-                response = self._request_with_retries(
-                    client, current_url, current_params, headers=headers
-                )
-                if response.is_redirect:
-                    location = response.headers.get("location")
-                    if not location:
-                        raise IngestionError(
-                            f"Redirect response ({response.status_code}) missing Location header "
-                            f"from {response.request.url}."
-                        )
-                    redirects_followed += 1
-                    if redirects_followed > MAX_REDIRECTS:
-                        raise IngestionError(
-                            f"Exceeded maximum redirects ({MAX_REDIRECTS}) fetching {validated_url}."
-                        )
-                    next_url = urljoin(str(response.request.url), location)
-                    current_url = validate_official_https_url(next_url)
-                    current_params = None
-                    continue
-
-                if response.status_code >= 400:
-                    raise IngestionError(
-                        f"Official source returned HTTP {response.status_code} for "
-                        f"{response.request.url}."
-                    )
-
-                return RawHttpPayload(
-                    url=str(response.request.url),
-                    status_code=response.status_code,
-                    content=response.content,
-                    content_type=response.headers.get("content-type", ""),
-                    retrieved_at=datetime.now(UTC),
-                )
+            return self._get_with_client(client, url, params=params, headers=headers)
 
     def _request_with_retries(
         self,

@@ -243,3 +243,82 @@ def test_sepe_occupation_xls_discovery_and_biff8_parsing(tmp_path: Path) -> None
     )
     assert con_2025.points[0].value == 235975.0
     assert con_2025.points[0].status is PeriodStatus.FINAL
+
+
+def test_official_http_client_reuses_single_client_in_context() -> None:
+    http = OfficialHttpClient(transport=httpx.MockTransport(lambda req: httpx.Response(200)))
+    created_ids: list[int] = []
+    orig_build = http._build_client
+
+    def tracking_build() -> httpx.Client:
+        c = orig_build()
+        created_ids.append(id(c))
+        return c
+
+    http._build_client = tracking_build  # type: ignore[method-assign]
+    with http:
+        http.get("https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/65134")
+        http.get("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/lfsa_egan2")
+    assert len(created_ids) == 1
+    assert http._shared_client is None
+
+
+def test_sepe_parallel_fetch_preserves_order_and_propagates_errors(tmp_path: Path) -> None:
+    import struct
+
+    import pytest
+
+    from src.domain.exceptions import IngestionError
+    from src.ingestion.sepe import SepeOccupationWorkbookRef
+    from tests.test_xls_reader import _biff_rec, build_synthetic_xls
+
+    sst = [
+        ("TOTAL", False),
+        ("PARADOS", False),
+        ("27 PROF. TECNOLOGÍAS DE LA INFORMACIÓN", True),
+        ("38 TÉC. TECNOLOG. INFORMAC. Y COMUNICACIONES (TIC)", True),
+    ]
+    cells = [
+        _biff_rec(0x00FD, struct.pack("<HHHI", 6, 2, 0, 0)),
+        _biff_rec(0x00FD, struct.pack("<HHHI", 6, 3, 0, 1)),
+        _biff_rec(0x00FD, struct.pack("<HHHI", 10, 1, 0, 2)),
+        _biff_rec(0x0203, struct.pack("<HHHd", 10, 3, 0, 100.0)),
+        _biff_rec(0x00FD, struct.pack("<HHHI", 11, 1, 0, 3)),
+        _biff_rec(0x0203, struct.pack("<HHHd", 11, 3, 0, 200.0)),
+    ]
+    xls_bytes = build_synthetic_xls([("1.3", cells)], sst_strings=sst)
+
+    refs = [
+        SepeOccupationWorkbookRef(
+            kind="empleo",
+            year=yr,
+            month=12,
+            page_url=f"https://www.sepe.es/p/{yr}.html",
+            xls_url=f"https://www.sepe.es/f/{yr}.xls",
+        )
+        for yr in (2022, 2023, 2024, 2025)
+    ]
+
+    ok_client = SepeClient(
+        http_client=OfficialHttpClient(
+            transport=httpx.MockTransport(lambda req: httpx.Response(200, content=xls_bytes))
+        )
+    )
+    results = ok_client.fetch_occupation_workbooks(tmp_path, refs, max_workers=4)
+    assert [m.dataset_id for m, _ in results] == [
+        "sepe_empleo_2022_12",
+        "sepe_empleo_2023_12",
+        "sepe_empleo_2024_12",
+        "sepe_empleo_2025_12",
+    ]
+
+    def fail_handler(request: httpx.Request) -> httpx.Response:
+        if "2024.xls" in request.url.path:
+            return httpx.Response(404)
+        return httpx.Response(200, content=xls_bytes)
+
+    fail_client = SepeClient(
+        http_client=OfficialHttpClient(transport=httpx.MockTransport(fail_handler))
+    )
+    with pytest.raises(IngestionError, match="404"):
+        fail_client.fetch_occupation_workbooks(tmp_path / "fail", refs, max_workers=4)

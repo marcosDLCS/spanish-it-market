@@ -8,6 +8,7 @@ import json
 import re
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -654,29 +655,66 @@ class SepeClient:
     ) -> list[SepeOccupationWorkbookRef]:
         """Discover 5-year December + latest YTD official SEPE CNO-11 .xls workbooks."""
         refs: list[SepeOccupationWorkbookRef] = []
-        for kind, index_url in (
-            ("empleo", SEPE_EMPLEO_INDEX_URL),
-            ("contratos", SEPE_CONTRATOS_INDEX_URL),
-        ):
-            index_payload = self._http.get(index_url, headers={"Accept": "text/html, */*"})
-            index_html = index_payload.content.decode("utf-8", errors="replace")
-            pages = _extract_monthly_pages(index_html, index_url)
-            targets = _select_target_periods(list(pages), window_years=window_years)
-            for year, month in targets:
-                page_url = pages[(year, month)]
-                page_payload = self._http.get(page_url, headers={"Accept": "text/html, */*"})
-                page_html = page_payload.content.decode("utf-8", errors="replace")
-                xls_url = _extract_workbook_xls_url(page_html, page_url, kind)
-                if xls_url is not None:
-                    refs.append(
-                        SepeOccupationWorkbookRef(
-                            kind=kind,
-                            year=year,
-                            month=month,
-                            page_url=page_url,
-                            xls_url=xls_url,
+        with self._http:
+            for kind, index_url in (
+                ("empleo", SEPE_EMPLEO_INDEX_URL),
+                ("contratos", SEPE_CONTRATOS_INDEX_URL),
+            ):
+                index_payload = self._http.get(index_url, headers={"Accept": "text/html, */*"})
+                index_html = index_payload.content.decode("utf-8", errors="replace")
+                pages = _extract_monthly_pages(index_html, index_url)
+                targets = _select_target_periods(list(pages), window_years=window_years)
+                page_urls = [(year, month, pages[(year, month)]) for year, month in targets]
+                if len(page_urls) <= 1:
+                    fetched_pages = [
+                        (
+                            year,
+                            month,
+                            page_url,
+                            self._http.get(page_url, headers={"Accept": "text/html, */*"}),
                         )
-                    )
+                        for year, month, page_url in page_urls
+                    ]
+                else:
+                    workers = min(4, len(page_urls))
+
+                    def _fetch_page(
+                        item: tuple[int, int, str],
+                    ) -> tuple[int, int, str, bytes]:
+                        yr, mo, url = item
+                        res = self._http.get(url, headers={"Accept": "text/html, */*"})
+                        return yr, mo, url, res.content
+
+                    with ThreadPoolExecutor(max_workers=workers) as pool:
+                        raw_pages = list(pool.map(_fetch_page, page_urls))
+                    for year, month, page_url, raw_html in raw_pages:
+                        page_html = raw_html.decode("utf-8", errors="replace")
+                        xls_url = _extract_workbook_xls_url(page_html, page_url, kind)
+                        if xls_url is not None:
+                            refs.append(
+                                SepeOccupationWorkbookRef(
+                                    kind=kind,
+                                    year=year,
+                                    month=month,
+                                    page_url=page_url,
+                                    xls_url=xls_url,
+                                )
+                            )
+                    continue
+
+                for year, month, page_url, page_payload in fetched_pages:
+                    page_html = page_payload.content.decode("utf-8", errors="replace")
+                    xls_url = _extract_workbook_xls_url(page_html, page_url, kind)
+                    if xls_url is not None:
+                        refs.append(
+                            SepeOccupationWorkbookRef(
+                                kind=kind,
+                                year=year,
+                                month=month,
+                                page_url=page_url,
+                                xls_url=xls_url,
+                            )
+                        )
         refs.sort(key=lambda r: (r.kind, r.year, r.month))
         return refs
 
@@ -684,14 +722,38 @@ class SepeClient:
         self,
         input_dir: Path,
         refs: Sequence[SepeOccupationWorkbookRef],
+        *,
+        max_workers: int = 4,
     ) -> list[tuple[SourceMetadata, list[MarketIndicator]]]:
-        """Download official SEPE .xls occupation workbooks untouched and parse CNO-11 27 & 38."""
+        """Download official SEPE .xls occupation workbooks untouched and parse CNO-11 27 & 38.
+
+        Uses a bounded thread pool (max 4 workers) while preserving deterministic ``refs`` order.
+        """
+        if not refs:
+            return []
+        bounded_workers = max(1, min(4, max_workers, len(refs)))
         manifest = ManifestManager(input_dir)
         results: list[tuple[SourceMetadata, list[MarketIndicator]]] = []
-        for ref in refs:
-            payload = self._http.get(
-                ref.xls_url, headers={"Accept": "application/vnd.ms-excel, */*"}
-            )
+
+        with self._http:
+            if bounded_workers == 1:
+                payloads = [
+                    self._http.get(ref.xls_url, headers={"Accept": "application/vnd.ms-excel, */*"})
+                    for ref in refs
+                ]
+            else:
+                with ThreadPoolExecutor(max_workers=bounded_workers) as pool:
+                    payloads = list(
+                        pool.map(
+                            lambda r: self._http.get(
+                                r.xls_url,
+                                headers={"Accept": "application/vnd.ms-excel, */*"},
+                            ),
+                            refs,
+                        )
+                    )
+
+        for ref, payload in zip(refs, payloads, strict=True):
             filename = f"sepe_{ref.kind}_{ref.year:04d}_{ref.month:02d}.xls"
             dataset_id = Path(filename).stem.lower()
             scope_title = (

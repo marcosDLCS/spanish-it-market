@@ -27,7 +27,6 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 | ID | Priority | Category | Strategic Pillar | Task |
 | :--- | :--- | :--- | :--- | :--- |
-| `ARCH-2` | `P1` | `Architecture` | Performance | Reuse HTTP Connections & Bounded Parallel Fetching in Ingestion |
 | `SEC-1` | `P1` | `Security` | Security & Hygiene | Harden `IneMcpClient` Allowlisting, HTML/SVG Escaping Guard & Local Dependency Audit |
 | `COH-1` | `P2` | `Cohesion` | Simplicity / Cohesion | Deduplicate Number Formatters & Tighten Chart/Renderer Type Contracts |
 | `SIMP-1` | `P2` | `Simplicity` | Simplicity | Split Monolithic `sepe.py` & `renderer.py` Modules and Remove Dead Code |
@@ -60,13 +59,7 @@ This document tracks prioritized, actionable development and improvement tasks f
 
 ## 🏗️ Architecture
 
-### `ARCH-2` (`P1`) — Reuse HTTP Connections & Bounded Parallel Fetching in Ingestion
-- **Goal:** Eliminate per-request TCP/TLS handshakes and sequential bottlenecks when `sim fetch` downloads ~15+ official snapshots (INE + 5-year SEPE `.xls` workbooks + Eurostat).
-- **Target Components:** `src/ingestion/http.py`, `src/ingestion/sepe.py`, `src/services/fetch_service.py`, `tests/test_sepe_ingestion.py`, and `tests/test_fetch_service.py`.
-- **Acceptance Criteria:**
-  1. `OfficialHttpClient` supports context-managed / reusable `httpx.Client` connection pooling across requests while keeping HTTPS-only allowlisting, redirect hop validation, explicit timeouts, and bounded retries intact.
-  2. `SepeClient.fetch_occupation_workbooks` and/or `FetchService.fetch` download independent official snapshots using a bounded thread pool (`max_workers <= 4`) while preserving deterministic manifest entry ordering.
-  3. Offline tests using mocked `httpx.MockTransport` verify connection reuse, deterministic ordering, and error propagation without live network calls.
+_No pending tasks._
 
 ---
 
